@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "Hirafi",
+    "slug": "hirafi-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "android": {
+      "package": "com.hirafi.mobile"
+    },
+    "ios": {
+      "bundleIdentifier": "com.hirafi.mobile"
+    }
+  }
+}

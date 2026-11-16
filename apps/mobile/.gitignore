@@ -1,0 +1,6 @@
+# Learn more https://docs.expo.dev/
+
+node_modules/
+.expo/
+dist/
+web-build/
