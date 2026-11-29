@@ -128,7 +128,7 @@ import com.example.ui.components.ActiveJobSheet
 import com.example.ui.components.CraftsmanDetailDialog
 import com.example.ui.components.HirafiRealMap
 import com.example.ui.components.IncomingOfferCard
-import com.example.ui.components.LiveDispatchSonarOverlay
+import com.example.ui.components.SearchRadarWaitingScreen
 import com.example.ui.components.LivePulseDot
 import com.example.ui.components.NearbyCraftsmenSearchSheet
 import com.example.ui.components.PriceProposalBar
@@ -299,15 +299,38 @@ fun ClientHomeScreen(
             isMapReady = true
         }
 
-        if (activeRequest?.status == RequestStatus.SEARCHING) {
+        // Full-screen radar shown the moment a request is posted and hidden as soon as
+        // the first craftsman offer lands.
+        val showSearchRadar = activeRequest?.status == RequestStatus.SEARCHING && sortedOffers.isEmpty()
+        if (showSearchRadar) {
             val req = activeRequest!!
-            LiveDispatchSonarOverlay(
+            SearchRadarWaitingScreen(
+                cityLabel = req.addressLabel.trim().ifBlank { req.categoryName },
+                categoryLabel = HirafiCategories.byId(req.categoryId).localizedName(s),
+                priceLabel = "${req.proposedPrice} ${s.currencyDh}",
+                requestSummary = req.title.ifBlank { req.description },
+                nearbyCraftsmen = filteredCraftsmen.size,
                 createdAtMillis = req.createdAtMillis,
                 nowMillis = nowMillis,
-                categoryName = req.categoryName,
-                radiusKm = searchRadiusKm,
-                offersCount = sortedOffers.size
+                raisedPriceLabel = "${req.proposedPrice + 10} ${s.currencyDh}",
+                onOpenDrawer = onOpenDrawer,
+                onLocate = {
+                    val granted = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.ACCESS_FINE_LOCATION
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (granted) {
+                        viewModel.fetchCurrentGpsLocation(context)
+                    } else {
+                        locationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                    }
+                },
+                onCancel = { viewModel.cancelActiveRequest() },
+                onRaisePrice = { viewModel.raiseActiveRequestPrice(10) }
             )
+            // While the radar is up it owns the screen: the HUD and bottom sheets step aside
+            // so nothing peeks out from underneath.
+            return@BoxWithConstraints
         }
 
         // 2. Crisp White & Emerald Top Floating HUD (Screens 1 & 2 look)

@@ -1138,12 +1138,6 @@ class HirafiViewModel(
                     _activeClientRequestId.value = req.id
                     _draft.update { it.copy(title = "", description = "", photoUri = null) }
                     repository.refreshMarketplaceNow()
-                    val msg = if (preferredCraftsmanId != null) {
-                        "تم إرسال طلب مباشر للحرفي المختار وللحرفيين القريبين!"
-                    } else {
-                        "تم إرسال طلبك! جاري استقبال عروض الحرفيين..."
-                    }
-                    showMessage(msg)
                     playUiSound(HirafiSoundPlayer.UiSound.SUCCESS)
                 }.onFailure { err ->
                     showMessage(err.message ?: "تعذر إرسال الطلب إلى Supabase، تحقق من الاتصال وأعد المحاولة")
