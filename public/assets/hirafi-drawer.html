@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>القائمة الجانبية - حِرفيس | Hirafis</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+  :root{
+    --green:#0f9d63;
+    --green-strong:#12a866;
+    --green-text:#0f7a4a;
+    --green-text-2:#0f8f5c;
+    --mint:#e6f7ee;
+    --mint-pill:#dcf7e8;
+    --chip:#f1f5f9;
+    --card:#f3f6fa;
+    --card-border:#e6ebf2;
+    --ink:#1e293b;
+    --ink-strong:#0f172a;
+    --muted:#64748b;
+    --muted-2:#94a3b8;
+    --line:#e2e8f0;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:'Cairo',sans-serif;
+    background:#cbd5e1;
+    color:var(--ink);
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    -webkit-tap-highlight-color:transparent;
+  }
+
+  /* ---------- إطار الهاتف ---------- */
+  .phone{
+    position:relative;
+    width:100%;
+    max-width:390px;
+    height:100vh;
+    background:#fff;
+    overflow:hidden;
+  }
+  @media (min-width:480px){
+    .phone{
+      height:844px;
+      border-radius:36px;
+      box-shadow:0 25px 50px -12px rgba(15,23,42,.35);
+    }
+  }
+
+  /* ---------- الخريطة وراء القائمة ---------- */
+  .map{
+    position:absolute;
+    inset:0;
+    background-color:#dfe8f0;
+    background-image:
+      radial-gradient(#c9d7e4 1px, transparent 1px),
+      linear-gradient(115deg, transparent 40%, rgba(203,213,225,.75) 40%, rgba(203,213,225,.75) 46%, transparent 46%),
+      linear-gradient(25deg, transparent 55%, rgba(186,211,235,.85) 55%, rgba(186,211,235,.85) 63%, transparent 63%);
+    background-size:20px 20px, 100% 100%, 100% 100%;
+  }
+  .scrim{
+    position:absolute;
+    inset:0;
+    background:rgba(15,23,42,.10);
+    backdrop-filter:blur(1.5px);
+  }
+
+  /* ---------- شريط الحالة ---------- */
+  .statusbar{
+    position:relative;
+    z-index:10;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:10px 20px 4px;
+    font-size:11px;
+    font-weight:700;
+    color:#1e293b;
+    user-select:none;
+  }
+  .statusbar .left{display:flex;align-items:center;gap:6px;}
+  .statusbar .left svg{width:16px;height:16px;}
+  .statusbar .clock{font-size:12px;letter-spacing:.5px;}
+
+  /* ---------- زر الإغلاق ---------- */
+  .close{
+    position:absolute;
+    z-index:30;
+    top:36px;
+    right:12px;
+    width:36px;
+    height:36px;
+    border:1px solid rgba(255,255,255,.6);
+    border-radius:50%;
+    background:rgba(255,255,255,.7);
+    backdrop-filter:blur(4px);
+    color:#334155;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    box-shadow:0 1px 2px rgba(15,23,42,.1);
+  }
+  .close svg{width:16px;height:16px;}
+
+  /* ---------- الدرج ---------- */
+  .drawer{
+    position:absolute;
+    top:58px;
+    left:0;
+    bottom:0;
+    width:85%;
+    background:#fff;
+    border-top-left-radius:36px;
+    box-shadow:0 0 40px rgba(15,23,42,.18);
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+  }
+  .drawer-scroll{
+    flex:1;
+    overflow-y:auto;
+    padding:16px 20px 8px;
+    scrollbar-width:none;
+  }
+  .drawer-scroll::-webkit-scrollbar{display:none;}
+
+  /* ---------- بطاقة الحساب ---------- */
+  .account{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    background:var(--card);
+    border:1px solid var(--card-border);
+    border-radius:22px;
+    padding:16px;
+  }
+  .account .info{text-align:right;line-height:1.25;flex:1;}
+  .account h1{
+    margin:0;
+    font-size:19px;
+    font-weight:800;
+    color:#1f4c40;
+  }
+  .account .meta{
+    margin:4px 0 0;
+    display:flex;
+    align-items:center;
+    justify-content:flex-end;
+    gap:6px;
+    font-size:12px;
+    color:var(--muted);
+  }
+  .account .meta .star{width:14px;height:14px;color:#fbbf24;}
+  .account .meta b{color:#334155;}
+  .account .meta .dot{color:#cbd5e1;}
+  .account .mail{
+    margin:2px 0 0;
+    font-size:11px;
+    font-weight:500;
+    color:var(--muted-2);
+    direction:ltr;
+    text-align:right;
+  }
+  .avatar-wrap{position:relative;flex:none;}
+  .avatar{
+    width:52px;
+    height:52px;
+    border-radius:50%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    color:#fff;
+    font-size:22px;
+    font-weight:800;
+    background:linear-gradient(135deg,#2ecb86,#0f9d63);
+    box-shadow:0 6px 14px rgba(16,185,129,.25);
+  }
+  .online{
+    position:absolute;
+    bottom:-2px;
+    right:-2px;
+    width:14px;
+    height:14px;
+    border-radius:50%;
+    background:#17b26a;
+    box-shadow:0 0 0 3px var(--card);
+  }
+
+  /* ---------- عناصر التنقل ---------- */
+  .nav{margin:20px 0 0;}
+  .item{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    height:56px;
+    padding:0 8px;
+    border-radius:16px;
+    text-decoration:none;
+    color:var(--ink);
+    transition:background .15s ease;
+  }
+  .item:hover{background:#f8fafc;}
+  .item .group{display:flex;align-items:center;gap:12px;}
+  .chip{
+    width:40px;
+    height:40px;
+    flex:none;
+    border-radius:12px;
+    background:var(--chip);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    color:var(--muted);
+  }
+  .chip svg{width:20px;height:20px;}
+  .label{font-size:16px;font-weight:700;color:var(--ink);}
+  .label b{font-weight:800;color:var(--ink-strong);}
+  .chev{width:16px;height:16px;color:#cbd5e1;flex:none;}
+  .item .pill{
+    font-size:12px;
+    font-weight:800;
+    color:var(--green-text-2);
+    background:var(--mint-pill);
+    padding:4px 10px;
+    border-radius:10px;
+    white-space:nowrap;
+  }
+  .item .langbadge{
+    width:36px;
+    height:36px;
+    flex:none;
+    border-radius:50%;
+    background:#eef2f7;
+    color:#64748b;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:11px;
+    font-weight:800;
+  }
+
+  /* العنصر النشط */
+  .item.active{
+    height:58px;
+    background:var(--mint);
+    padding:0 16px 0 12px;
+    border-radius:18px;
+  }
+  .item.active:hover{background:var(--mint);}
+  .item.active .chip{
+    background:#fff;
+    color:var(--green);
+    box-shadow:0 1px 2px rgba(15,23,42,.08);
+  }
+  .item.active .label{color:var(--green-text);font-weight:800;}
+  .item.active .state{
+    width:6px;
+    height:6px;
+    border-radius:50%;
+    background:var(--green-strong);
+  }
+
+  /* ---------- أسفل القائمة ---------- */
+  .drawer-footer{
+    padding:8px 16px 12px;
+    border-top:1px solid #f1f5f9;
+    background:#fff;
+  }
+  .drawer-footer > * + *{margin-top:8px;}
+
+  .role-card{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    border:1px solid rgba(226,232,240,.85);
+    border-radius:16px;
+    background:#fff;
+    padding:10px 12px;
+  }
+  .role-card .t{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#1e293b;}
+  .role-card .verified{
+    font-size:10px;
+    font-weight:700;
+    color:#64748b;
+    background:#f1f5f9;
+    padding:2px 6px;
+    border-radius:6px;
+  }
+  .role-card .sub{margin:2px 0 0;font-size:10px;color:var(--muted-2);text-align:right;}
+  .role-card .lock{
+    width:32px;
+    height:32px;
+    flex:none;
+    border-radius:12px;
+    background:#f1f5f9;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    color:var(--green);
+  }
+  .role-card .lock svg{width:16px;height:16px;}
+
+  .service{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    background:#eafaf1;
+    border:1px solid #d3f2e2;
+    border-radius:12px;
+    padding:8px 12px;
+    font-size:11px;
+    font-weight:700;
+    color:#065f46;
+  }
+  .service .s{display:flex;align-items:center;gap:8px;}
+  .pulse{position:relative;width:10px;height:10px;flex:none;}
+  .pulse::before{
+    content:'';
+    position:absolute;
+    inset:0;
+    border-radius:50%;
+    background:#34d399;
+    opacity:.7;
+    animation:ping 1.6s cubic-bezier(0,0,.2,1) infinite;
+  }
+  .pulse::after{
+    content:'';
+    position:absolute;
+    inset:0;
+    border-radius:50%;
+    background:#10b981;
+  }
+  @keyframes ping{75%,100%{transform:scale(2);opacity:0;}}
+  .service .ok{color:#047857;}
+
+  .logout{
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    padding:10px;
+    border-radius:12px;
+    color:#dc2626;
+    background:rgba(254,242,242,.7);
+    border:1px solid rgba(254,202,202,.7);
+    font-family:inherit;
+    font-size:13px;
+    font-weight:800;
+    cursor:pointer;
+  }
+  .logout svg{width:16px;height:16px;}
+  .logout:active{transform:scale(.99);}
+
+  .version{
+    margin:0;
+    padding-bottom:4px;
+    text-align:center;
+    font-size:10px;
+    color:var(--muted-2);
+  }
+
+  /* مؤشر الصفحة الرئيسية */
+  .homebar{
+    position:absolute;
+    bottom:6px;
+    left:0;
+    right:0;
+    display:flex;
+    justify-content:center;
+    z-index:20;
+    pointer-events:none;
+  }
+  .homebar span{width:112px;height:4px;border-radius:999px;background:#cbd5e1;}
+</style>
+</head>
+<body>
+
+<div class="phone">
+  <div class="map"></div>
+  <div class="scrim"></div>
+
+  <header class="statusbar">
+    <div class="left">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="7" width="16" height="10" rx="2"></rect><line x1="21" y1="11" x2="21" y2="13"></line></svg>
+      <span>81</span>
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 18.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM12 13c-1.7 0-3.3.7-4.5 1.9l1.4 1.4A4.5 4.5 0 0112 15c1.2 0 2.3.5 3.1 1.3l1.4-1.4A6.5 6.5 0 0012 13zM12 8c-3 0-5.8 1.2-7.8 3.2l1.4 1.4A9 9 0 0112 10c2.5 0 4.7 1 6.4 2.6l1.4-1.4A11 11 0 0012 8z"/></svg>
+      <svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="14" width="3.5" height="6" rx="1"/><rect x="7.5" y="10" width="3.5" height="10" rx="1"/><rect x="13" y="6" width="3.5" height="14" rx="1"/></svg>
+    </div>
+    <span class="clock">11:27 م</span>
+  </header>
+
+  <button class="close" type="button" aria-label="إغلاق">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+  </button>
+
+  <main class="drawer">
+    <div class="drawer-scroll">
+
+      <section class="account">
+        <div class="info">
+          <h1>يونس العلمي</h1>
+          <p class="meta">
+            <svg class="star" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.2 6.6.8-4.9 4.6 1.3 6.6L12 17l-5.9 3.2 1.3-6.6L2.5 9l6.6-.8L12 2z"/></svg>
+            <b>4.9</b>
+            <span class="dot">•</span>
+            <span>زبون</span>
+          </p>
+          <p class="mail">a@gmail.com</p>
+        </div>
+        <div class="avatar-wrap">
+          <div class="avatar">ي</div>
+          <span class="online"></span>
+        </div>
+      </section>
+
+      <nav class="nav">
+
+        <a href="#" class="item active">
+          <span class="group">
+            <span class="chip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"></path><path d="M5 9.5V20a1 1 0 001 1h12a1 1 0 001-1V9.5"></path><path d="M9.5 21v-6h5v6"></path></svg>
+            </span>
+            <span class="label">طلب خدمة (الخريطة)</span>
+          </span>
+          <span class="state"></span>
+        </a>
+
+        <a href="#" class="item">
+          <span class="group">
+            <span class="chip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"></circle><path d="M4.5 20a7.5 7.5 0 0115 0"></path></svg>
+            </span>
+            <span class="label">الملف الشخصي</span>
+          </span>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg>
+        </a>
+
+        <a href="#" class="item">
+          <span class="group">
+            <span class="chip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 1.8"></path></svg>
+            </span>
+            <span class="label">سجل الطلبات والضمانات</span>
+          </span>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg>
+        </a>
+
+        <a href="#" class="item">
+          <span class="group">
+            <span class="chip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.5c0 4.3-2.9 7.6-7 9.5-4.1-1.9-7-5.2-7-9.5V6l7-3z"></path><path d="M9.5 12l1.8 1.8 3.4-3.6"></path></svg>
+            </span>
+            <span class="label">الأمان والطوارئ</span>
+          </span>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg>
+        </a>
+
+        <a href="#" class="item">
+          <span class="group">
+            <span class="chip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 012-2h8a2 2 0 012 2v16"></path><path d="M16 9h2a2 2 0 012 2v10"></path><path d="M2 21h20"></path><path d="M8 7h1M8 11h1M12 7h1M12 11h1"></path><path d="M9.5 21v-4h3v4"></path></svg>
+            </span>
+            <span class="label">المدينة: <b>الدار البيضاء</b></span>
+          </span>
+          <span class="pill">تغيير</span>
+        </a>
+
+        <a href="#" class="item">
+          <span class="group">
+            <span class="chip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"></circle><path d="M3.5 12h17"></path><path d="M12 3.5c2.2 2.3 3.3 5.3 3.3 8.5s-1.1 6.2-3.3 8.5c-2.2-2.3-3.3-5.3-3.3-8.5s1.1-6.2 3.3-8.5z"></path></svg>
+            </span>
+            <span class="label">اللغة: <b>العربية</b></span>
+          </span>
+          <span class="langbadge">AR</span>
+        </a>
+
+      </nav>
+    </div>
+
+    <footer class="drawer-footer">
+
+      <div class="role-card">
+        <div>
+          <p class="t">
+            <span>زبون</span>
+            <span class="verified">حساب موثق</span>
+          </p>
+          <p class="sub">مخصص لوضع الزبون فقط</p>
+        </div>
+        <span class="lock">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 018 0v3"></path></svg>
+        </span>
+      </div>
+
+      <div class="service">
+        <span class="s">
+          <span class="pulse"></span>
+          حالة الخدمة
+        </span>
+        <span class="ok">متصل الآن</span>
+      </div>
+
+      <button class="logout" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 16l4-4m0 0l-4-4m4 4H7"></path><path d="M9 21H6a2 2 0 01-2-2V5a2 2 0 012-2h3"></path></svg>
+        تسجيل الخروج من الحساب
+      </button>
+
+      <p class="version">حِرفيس Hirafis v1.4 • المغرب</p>
+    </footer>
+  </main>
+
+  <div class="homebar"><span></span></div>
+</div>
+
+</body>
+</html>

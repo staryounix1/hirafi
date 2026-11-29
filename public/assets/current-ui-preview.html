@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;font-family:'Cairo',sans-serif}
+  body{background:#E9ECEF;display:flex;flex-wrap:wrap;gap:36px;padding:30px 40px;align-items:flex-start;justify-content:center;overflow-x:hidden}
+  @media (max-width:520px){
+    body{padding:14px 10px;gap:20px}
+    .wrap{width:100%}
+    .phone{width:100%;max-width:390px;height:760px;border-radius:30px}
+  }
+  .wrap{display:flex;flex-direction:column;gap:12px;align-items:center}
+  .label{font-size:14px;color:#475467;font-weight:700}
+  .phone{width:390px;height:844px;border-radius:38px;background:#fff;overflow:hidden;position:relative;box-shadow:0 18px 40px rgba(20,22,25,.22);border:1px solid #DDE1E6}
+  .map{position:absolute;inset:0;background:#F1F3F0}
+  .street{position:absolute;background:#fff}
+  .park{position:absolute;background:#E3F0E4;border-radius:18px}
+  .tint{position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.55),transparent 30%)}
+  .pin{position:absolute;width:34px;height:34px;border-radius:50% 50% 50% 10px;background:#00B14F;transform:rotate(45deg);box-shadow:0 4px 10px rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center}
+  .pin span{transform:rotate(-45deg);font-size:15px}
+  /* top hud */
+  .hud{position:absolute;top:52px;right:14px;left:14px;display:flex;gap:8px;align-items:center}
+  .iconbtn{width:44px;height:44px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 4px 12px rgba(20,22,25,.14);flex:0 0 auto}
+  .locpill{background:#fff;border-radius:22px;padding:9px 14px;font-size:13px;font-weight:700;color:#141619;display:flex;gap:8px;align-items:center;box-shadow:0 4px 12px rgba(20,22,25,.14);flex:1}
+  .dot{width:9px;height:9px;border-radius:50%;background:#00B14F}
+  .badges{position:absolute;top:108px;right:14px;display:flex;gap:6px}
+  .badge{background:#fff;border-radius:14px;padding:5px 12px;font-size:11px;font-weight:800;color:#141619;box-shadow:0 3px 8px rgba(20,22,25,.12);display:flex;gap:6px;align-items:center}
+  .badge.live{background:#00B14F;color:#fff}
+  /* sheet */
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:26px 26px 0 0;padding:10px 14px 16px;box-shadow:0 -10px 30px rgba(20,22,25,.14)}
+  .handle{width:44px;height:4px;border-radius:2px;background:#E4E7EC;margin:0 auto 12px}
+  .addr{display:flex;align-items:center;gap:10px;padding:4px 2px}
+  .addr .dot{width:18px;height:18px;background:#E7F8EF;display:flex;align-items:center;justify-content:center}
+  .addr .dot i{width:8px;height:8px;border-radius:50%;background:#00B14F;display:block}
+  .addr p{font-size:13px;font-weight:700;color:#141619;flex:1}
+  .addr .edit{color:#00B14F;font-size:14px}
+  .connector{width:2px;height:10px;background:rgba(0,177,79,.45);margin-right:10px}
+  .field{display:flex;align-items:center;gap:8px;border:1.5px solid rgba(0,177,79,.65);border-radius:14px;padding:12px 14px;font-size:13px;color:#98A2B3;background:#fff}
+  .field b{color:#00B14F;font-size:15px;font-weight:700}
+  .reorder{display:flex;align-items:center;justify-content:space-between;border:1px solid rgba(0,177,79,.45);border-radius:14px;padding:10px 12px;margin-top:10px}
+  .reorder p{font-size:12px;font-weight:700;color:#141619}
+  .reorder small{font-size:10px;color:#667085;display:block;font-weight:600}
+  .reorder span{font-size:11px;font-weight:800;color:#00B14F}
+  .catlabel{font-size:12px;font-weight:800;color:#667085;margin:12px 2px 6px}
+  .cat{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #F0F2F4}
+  .catic{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;flex:0 0 auto}
+  .catbody{flex:1}
+  .catname{display:flex;align-items:center;gap:6px}
+  .catname p{font-size:14px;font-weight:900;color:#141619}
+  .tag{background:#00B14F;color:#fff;font-size:9px;font-weight:800;border-radius:6px;padding:2px 6px}
+  .catsub{font-size:11px;color:#667085;font-weight:600}
+  .catprice{font-size:15px;font-weight:900;color:#141619}
+  .cta{display:flex;gap:10px;margin-top:12px}
+  .primary{flex:1;height:54px;border-radius:16px;background:#00B14F;color:#fff;display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:900;box-shadow:0 8px 18px rgba(0,177,79,.35)}
+  .circle{width:54px;height:54px;border-radius:50%;background:#E7F8EF;border:1.5px solid #00B14F;color:#065F33;display:flex;align-items:center;justify-content:center;font-size:20px}
+  /* status bar */
+  .status{position:absolute;top:0;left:0;right:0;height:44px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 22px 6px;font-size:12px;font-weight:800;color:#141619;z-index:5}
+  /* screen 2 */
+  .sheet2{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:26px 26px 0 0;padding:12px 14px 18px;box-shadow:0 -10px 30px rgba(20,22,25,.14)}
+  .searchhead{display:flex;align-items:center;justify-content:space-between;margin:6px 0 4px}
+  .searchhead p{font-size:15px;font-weight:900;color:#141619}
+  .searchhead small{font-size:11px;color:#667085;font-weight:600;display:block}
+  .xl{width:40px;height:40px;border-radius:50%;background:#FFF1F1;color:#FF5A5F;display:flex;align-items:center;justify-content:center;font-size:16px}
+  .prog{height:3px;background:#E7F8EF;border-radius:2px;margin:8px 0 4px;overflow:hidden}
+  .prog i{display:block;height:100%;width:60%;background:#00B14F;border-radius:2px}
+  .offer{border:1px solid #E4E7EC;border-radius:16px;padding:10px;margin-top:8px;display:flex;gap:10px;align-items:center}
+  .offer.win{border:1.5px solid #00B14F;background:#F3FCF7}
+  .av{width:42px;height:42px;border-radius:50%;background:#E7F8EF;display:flex;align-items:center;justify-content:center;font-size:18px}
+  .oname{font-size:13px;font-weight:900;color:#141619}
+  .ometa{font-size:10.5px;color:#667085;font-weight:600}
+  .ostar{color:#00B14F;font-weight:800}
+  .oprice{text-align:center;font-size:14px;font-weight:900;color:#141619}
+  .oprice small{display:block;font-size:9px;color:#667085;font-weight:700}
+  .accept{background:#00B14F;color:#fff;border-radius:12px;padding:9px 14px;font-size:12px;font-weight:800}
+  .chips{display:flex;gap:6px;margin-top:10px}
+  .chip{background:#F4F5F7;border-radius:10px;padding:6px 10px;font-size:10.5px;font-weight:700;color:#141619}
+  .chip.on{background:#00B14F;color:#fff}
+  /* auth screen */
+  .auth{padding:64px 22px 0;background:#fff;height:100%;position:relative}
+  .brand{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:20px}
+  .logo{width:66px;height:66px;border-radius:20px;background:#00B14F;display:flex;align-items:center;justify-content:center;font-size:30px;box-shadow:0 10px 22px rgba(0,177,79,.35)}
+  .brand h1{font-size:30px;font-weight:900;color:#141619;letter-spacing:-.5px}
+  .brand p{font-size:12.5px;color:#667085;font-weight:600}
+  .tabs{display:flex;background:#F4F5F7;border-radius:16px;padding:4px;margin-top:26px}
+  .tabs div{flex:1;text-align:center;padding:11px;font-size:13px;font-weight:800;color:#667085;border-radius:13px}
+  .tabs .active{background:#fff;color:#065F33;box-shadow:0 2px 8px rgba(20,22,25,.1)}
+  .inp{border:1px solid #E4E7EC;border-radius:14px;padding:13px;margin-top:12px;font-size:12.5px;color:#98A2B3;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+  .inp.focus{border:1.5px solid #00B14F}
+  .row{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:11px;color:#667085;font-weight:600}
+  .row b{color:#00B14F}
+  .google{display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid #E4E7EC;border-radius:16px;padding:14px;margin-top:16px;font-size:13px;font-weight:800;color:#141619}
+  .authcta{background:#00B14F;color:#fff;border-radius:16px;padding:16px;text-align:center;font-size:14px;font-weight:900;margin-top:14px;box-shadow:0 8px 18px rgba(0,177,79,.3)}
+  .authfoot{text-align:center;font-size:11px;color:#98A2B3;margin-top:14px;font-weight:600}
+</style>
+</head>
+<body>
+
+<!-- ============ SCREEN 1 : CLIENT HOME ============ -->
+<div class="wrap">
+  <div class="phone" dir="rtl">
+    <div class="map">
+      <div class="park" style="left:20px;top:150px;width:120px;height:90px"></div>
+      <div class="park" style="right:30px;top:230px;width:100px;height:120px;background:#EDF3EA"></div>
+      <div class="street" style="left:0;right:0;top:210px;height:16px;transform:rotate(-4deg)"></div>
+      <div class="street" style="left:0;right:0;top:330px;height:22px;transform:rotate(3deg)"></div>
+      <div class="street" style="top:0;bottom:0;left:150px;width:18px;transform:rotate(2deg)"></div>
+      <div class="street" style="top:0;bottom:0;right:110px;width:14px;transform:rotate(-3deg)"></div>
+      <div class="tint"></div>
+      <div class="pin" style="top:250px;left:80px"><span>🔧</span></div>
+      <div class="pin" style="top:300px;right:90px"><span>⚡</span></div>
+      <div class="pin" style="top:200px;right:190px"><span>🪚</span></div>
+      <div class="pin" style="top:360px;left:200px"><span>🪣</span></div>
+    </div>
+    <div class="status"><span>9:41</span><span>◐ ▮▮▮</span></div>
+    <div class="hud">
+      <div class="iconbtn">☰</div>
+      <div class="locpill"><span class="dot"></span>حي المعاريف، الدار البيضاء<span style="color:#00B14F">✎</span></div>
+    </div>
+    <div class="badges">
+      <div class="badge live"><span style="width:6px;height:6px;border-radius:50%;background:#fff;display:inline-block"></span>مباشر</div>
+      <div class="badge"><span style="width:6px;height:6px;border-radius:50%;background:#00B14F;display:inline-block"></span>7 حرفي متاح</div>
+    </div>
+
+    <div class="sheet">
+      <div class="handle"></div>
+      <div class="addr"><span class="dot"><i></i></span><p>حي المعاريف، الدار البيضاء</p><span class="edit">✎</span></div>
+      <div class="connector"></div>
+      <div class="field"><b>⌕</b>وصف مختصر للعطل أو الخدمة...</div>
+      <div class="reorder">
+        <div><p>إعادة طلب: تسريب ماء في الحمام</p><small>سباكة • 120 درهم • منذ 3 أسابيع</small></div>
+        <span>إعادة ↻</span>
+      </div>
+      <div class="catlabel">اختر الخدمة</div>
+      <div class="cat" style="background:#F3FCF7;border-radius:12px;padding:9px 8px">
+        <div class="catic" style="background:#00B14F;color:#fff">🔧</div>
+        <div class="catbody">
+          <div class="catname"><p>سباكة</p><span class="tag">الأسرع</span></div>
+          <div class="catsub">⏱ 12د • 100–180 درهم</div>
+        </div>
+        <div class="catprice" style="color:#065F33">120 درهم</div>
+      </div>
+      <div class="cat">
+        <div class="catic" style="background:#F4F5F7;color:#FFB300">⚡</div>
+        <div class="catbody"><div class="catname"><p>كهرباء</p></div><div class="catsub">⏱ 15د • 120–220 درهم</div></div>
+        <div class="catprice">150 درهم</div>
+      </div>
+      <div class="cat">
+        <div class="catic" style="background:#F4F5F7;color:#00B894">❄️</div>
+        <div class="catbody"><div class="catname"><p>تبريد وتكييف</p></div><div class="catsub">⏱ 20د • 150–300 درهم</div></div>
+        <div class="catprice">200 درهم</div>
+      </div>
+      <div class="cta">
+        <div class="primary">⌕ نشر الطلب للحرفيين • 120 درهم</div>
+        <div class="circle">👤</div>
+      </div>
+    </div>
+  </div>
+  <div class="label">الرئيسية — طلب خدمة (الخريطة)</div>
+</div>
+
+<!-- ============ SCREEN 2 : SEARCHING / OFFERS ============ -->
+<div class="wrap">
+  <div class="phone" dir="rtl">
+    <div class="map" style="background:#EDF0EC">
+      <div class="street" style="left:0;right:0;top:260px;height:20px;transform:rotate(-2deg)"></div>
+      <div class="street" style="top:0;bottom:0;left:120px;width:16px"></div>
+      <svg style="position:absolute;inset:0" width="390" height="844">
+        <path d="M70 520 C 140 460, 190 380, 300 300" stroke="#00B14F" stroke-width="5" fill="none" stroke-dasharray="10 8" opacity=".85"/>
+      </svg>
+      <div class="pin" style="top:290px;right:70px;width:44px;height:44px"><span style="font-size:20px">👷</span></div>
+      <div class="pin" style="top:500px;left:52px;background:#141619;width:30px;height:30px"><span style="font-size:13px">🏠</span></div>
+      <div class="tint"></div>
+    </div>
+    <div class="status"><span>9:47</span><span>◐ ▮▮▮</span></div>
+    <div class="hud">
+      <div class="iconbtn">☰</div>
+      <div class="locpill"><span class="dot"></span>حي المعاريف، الدار البيضاء</div>
+    </div>
+
+    <div class="sheet2">
+      <div class="handle"></div>
+      <div class="searchhead">
+        <div><p>جاري البحث عن حرفي</p><small>سباكة • 120 درهم • 5 كم</small></div>
+        <div class="xl">✕</div>
+      </div>
+      <div class="prog"><i></i></div>
+      <div class="chips">
+        <div class="chip on">🔨 غرفة المزايدة</div>
+        <div class="chip">الأقرب</div>
+        <div class="chip">الأعلى تقييماً</div>
+      </div>
+      <div class="offer win">
+        <div class="av">🧔</div>
+        <div style="flex:1">
+          <div class="oname">يوسف المعلّم ✓</div>
+          <div class="ometa"><span class="ostar">★ 4.9</span> · 214 خدمة · 1.2 كم · ⏱ 12د</div>
+        </div>
+        <div class="oprice">110<small>درهم</small></div>
+        <div class="accept">اقبل</div>
+      </div>
+      <div class="offer">
+        <div class="av">👨‍🔧</div>
+        <div style="flex:1">
+          <div class="oname">رشيد السبّاك</div>
+          <div class="ometa"><span class="ostar">★ 4.7</span> · 96 خدمة · 2.4 كم · ⏱ 18د</div>
+        </div>
+        <div class="oprice">130<small>درهم</small></div>
+        <div class="accept" style="background:#F4F5F7;color:#141619">اقبل</div>
+      </div>
+      <div class="offer">
+        <div class="av">👨‍🏭</div>
+        <div style="flex:1">
+          <div class="oname">عبد الله ح.</div>
+          <div class="ometa"><span class="ostar">★ 4.8</span> · 152 خدمة · 3.1 كم · ⏱ 15د</div>
+        </div>
+        <div class="oprice">120<small>درهم</small></div>
+        <div class="accept" style="background:#F4F5F7;color:#141619">اقبل</div>
+      </div>
+    </div>
+  </div>
+  <div class="label">العروض الواردة — بعد نشر الطلب</div>
+</div>
+
+<!-- ============ SCREEN 3 : AUTH ============ -->
+<div class="wrap">
+  <div class="phone" dir="rtl">
+    <div class="status"><span>9:30</span><span>◐ ▮▮▮</span></div>
+    <div class="auth">
+      <div class="brand">
+        <div class="logo">🔧</div>
+        <h1>Hirafi</h1>
+        <p>حدد سعرك واختر حرفيك في دقائق</p>
+      </div>
+      <div class="tabs"><div class="active">تسجيل الدخول</div><div>حساب جديد</div></div>
+      <div class="google"><span style="font-weight:900">G</span> المتابعة عبر Google</div>
+      <div style="text-align:center;font-size:10.5px;color:#98A2B3;font-weight:700;margin:14px 0 2px">أو عبر البريد الإلكتروني</div>
+      <div class="inp focus">البريد الإلكتروني ✉</div>
+      <div class="inp">كلمة المرور 👁</div>
+      <div class="row"><span>☑ تذكرني</span><b>نسيت كلمة المرور؟</b></div>
+      <div class="authcta">دخول إلى حسابي</div>
+      <div class="authfoot">بالمتابعة أنت توافق على شروط الخدمة وسياسة الخصوصية</div>
+    </div>
+  </div>
+  <div class="label">شاشة الدخول</div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;font-family:'Cairo',sans-serif}
+  body{background:#E9ECEF;display:flex;flex-wrap:wrap;gap:36px;padding:30px 40px;align-items:flex-start;justify-content:center;overflow-x:hidden}
+  @media (max-width:520px){body{padding:14px 10px;gap:20px}.wrap{width:100%}.phone{width:100%;max-width:390px;height:760px;border-radius:30px}}
+  .wrap{display:flex;flex-direction:column;gap:12px;align-items:center}
+  .label{font-size:14px;color:#475467;font-weight:700}
+  .phone{width:390px;height:844px;border-radius:38px;background:#fff;overflow:hidden;position:relative;box-shadow:0 18px 40px rgba(20,22,25,.22);border:1px solid #DDE1E6}
+  .status{position:absolute;top:0;left:0;right:0;height:44px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 22px 6px;font-size:12px;font-weight:800;color:#141619;z-index:5}
+  /* skeleton */
+  .skel{position:absolute;inset:0;background:linear-gradient(180deg,#E7F8EF,#F4F5F7)}
+  .skel .road{position:absolute;background:rgba(255,255,255,.8);border-radius:6px}
+  .skel .band{position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.65) 50%,transparent 70%)}
+  .skelbar{position:absolute;background:rgba(255,255,255,.9);border-radius:22px}
+  /* map */
+  .map{position:absolute;inset:0;background:#F1F3F0}
+  .street{position:absolute;background:#fff}
+  .tint{position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.55),transparent 30%)}
+  .pin{position:absolute;width:34px;height:34px;border-radius:50% 50% 50% 10px;background:#00B14F;transform:rotate(45deg);box-shadow:0 4px 10px rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center}
+  .pin span{transform:rotate(-45deg);font-size:15px}
+  .hud{position:absolute;top:52px;right:14px;left:14px;display:flex;gap:8px;align-items:center}
+  .iconbtn{width:44px;height:44px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 4px 12px rgba(20,22,25,.14)}
+  .locpill{background:#fff;border-radius:22px;padding:9px 14px;font-size:13px;font-weight:700;color:#141619;display:flex;gap:8px;align-items:center;box-shadow:0 4px 12px rgba(20,22,25,.14);flex:1}
+  .dot{width:9px;height:9px;border-radius:50%;background:#00B14F}
+  .badges{position:absolute;top:108px;right:14px;display:flex;gap:6px}
+  .badge{background:#fff;border-radius:14px;padding:5px 12px;font-size:11px;font-weight:800;color:#141619;box-shadow:0 3px 8px rgba(20,22,25,.12);display:flex;gap:6px;align-items:center}
+  .badge.live{background:#00B14F;color:#fff}
+  /* compact sheet */
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:26px 26px 0 0;padding:10px 14px 16px;box-shadow:0 -10px 30px rgba(20,22,25,.14)}
+  .handle{width:44px;height:4px;border-radius:2px;background:#E4E7EC;margin:0 auto 12px}
+  .addr{display:flex;align-items:center;gap:10px;padding:2px 2px 4px}
+  .addr .dotwrap{width:18px;height:18px;border-radius:50%;background:#E7F8EF;display:flex;align-items:center;justify-content:center}
+  .addr .dotwrap i{width:8px;height:8px;border-radius:50%;background:#00B14F;display:block}
+  .addr p{font-size:13px;font-weight:700;color:#141619;flex:1}
+  .addr .edit{color:#00B14F;font-size:14px}
+  .hero{border:1.5px solid #00B14F;border-radius:16px;padding:14px;margin-top:6px;box-shadow:0 4px 14px rgba(0,177,79,.10)}
+  .hero .ph{font-size:13.5px;color:#98A2B3;font-weight:600}
+  .hero .hint{font-size:10px;color:#00B14F;font-weight:800;margin-top:6px}
+  .chips{display:flex;gap:8px;margin-top:12px;overflow:hidden}
+  .chip{flex:0 0 auto;min-width:104px;white-space:nowrap;border:1px solid #E4E7EC;border-radius:99px;padding:8px 14px;display:flex;gap:8px;align-items:center;background:#fff}
+  .chip.on{background:#00B14F;border-color:#00B14F;color:#fff;box-shadow:0 6px 14px rgba(0,177,79,.28)}
+  .chip .ic{font-size:16px}
+  .chip b{font-size:13px;font-weight:900;display:block;line-height:1.4}
+  .chip small{font-size:10px;font-weight:700;color:#667085;display:block;line-height:1.4;margin-top:1px}
+  .chip.on small{color:rgba(255,255,255,.85)}
+  .more{display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding:9px 2px;border-top:1px solid #F0F2F4}
+  .more p{font-size:12.5px;font-weight:800;color:#065F33}
+  .more span{font-size:11px;color:#667085;font-weight:700}
+  .price{display:flex;align-items:center;justify-content:space-between;background:#F4F5F7;border-radius:16px;padding:10px 14px;margin-top:4px}
+  .price .lbl{font-size:11px;color:#667085;font-weight:700}
+  .price .val{font-size:20px;font-weight:900;color:#141619}
+  .price .val small{font-size:11px;font-weight:700;color:#667085}
+  .stepper{display:flex;gap:6px}
+  .stepper div{width:34px;height:34px;border-radius:50%;background:#fff;border:1px solid #E4E7EC;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:900;color:#141619}
+  .cta{display:flex;gap:10px;margin-top:12px}
+  .primary{flex:1;height:54px;border-radius:16px;background:#00B14F;color:#fff;display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:900;box-shadow:0 8px 18px rgba(0,177,79,.35)}
+  .circle{width:54px;height:54px;border-radius:50%;background:#E7F8EF;border:1.5px solid #00B14F;color:#065F33;display:flex;align-items:center;justify-content:center;font-size:20px}
+  /* details open */
+  .details{border-top:1px solid #F0F2F4;margin-top:10px;padding-top:10px;display:flex;flex-direction:column;gap:10px}
+  .field{border:1px solid #E4E7EC;border-radius:14px;padding:12px 14px;font-size:12.5px;color:#98A2B3;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+  .scenario{display:flex;gap:8px}
+  .scenario div{flex:1;border:1px solid #E4E7EC;border-radius:12px;padding:9px;font-size:11px;font-weight:800;color:#141619;text-align:center}
+  .scenario div.on{border:1.5px solid #00B14F;background:#F3FCF7;color:#065F33}
+  .urgent{display:flex;align-items:center;justify-content:space-between;background:#FFF7F7;border:1px solid #FFE0E0;border-radius:14px;padding:10px 12px;font-size:12px;font-weight:800;color:#C0392B}
+  .toggle{width:40px;height:22px;border-radius:11px;background:#00B14F;position:relative}
+  .toggle i{position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;background:#fff;display:block}
+</style>
+</head>
+<body>
+
+<!-- PHONE 1 : SKELETON -->
+<div class="wrap">
+  <div class="phone" dir="rtl">
+    <div class="skel">
+      <div class="road" style="left:-20px;right:-20px;top:250px;height:28px;transform:rotate(-2deg)"></div>
+      <div class="road" style="left:-20px;right:-20px;top:520px;height:34px;transform:rotate(2deg)"></div>
+      <div class="road" style="top:-20px;bottom:-20px;right:150px;width:24px;transform:rotate(3deg)"></div>
+      <div class="skelbar" style="top:56px;right:14px;width:44px;height:44px;border-radius:50%"></div>
+      <div class="skelbar" style="top:56px;right:66px;width:210px;height:44px"></div>
+      <div class="skelbar" style="top:112px;right:14px;width:96px;height:26px"></div>
+      <div class="skelbar" style="top:112px;right:118px;width:76px;height:26px"></div>
+      <div class="band"></div>
+    </div>
+    <div class="status"><span>9:41</span><span>◐ ▮▮▮</span></div>
+  </div>
+  <div class="label">1) skeleton أخضر ريثما تحمّل الخريطة</div>
+</div>
+
+<!-- PHONE 2 : COMPACT SHEET -->
+<div class="wrap">
+  <div class="phone" dir="rtl">
+    <div class="map">
+      <div class="street" style="left:0;right:0;top:210px;height:16px;transform:rotate(-4deg)"></div>
+      <div class="street" style="left:0;right:0;top:330px;height:22px;transform:rotate(3deg)"></div>
+      <div class="street" style="top:0;bottom:0;left:150px;width:18px;transform:rotate(2deg)"></div>
+      <div class="tint"></div>
+      <div class="pin" style="top:250px;left:80px"><span>🔧</span></div>
+      <div class="pin" style="top:300px;right:90px"><span>⚡</span></div>
+      <div class="pin" style="top:200px;right:190px"><span>🪚</span></div>
+    </div>
+    <div class="status"><span>9:41</span><span>◐ ▮▮▮</span></div>
+    <div class="hud">
+      <div class="iconbtn">☰</div>
+      <div class="locpill"><span class="dot"></span>حي المعاريف، الدار البيضاء<span style="color:#00B14F">✎</span></div>
+    </div>
+    <div class="badges">
+      <div class="badge live"><span style="width:6px;height:6px;border-radius:50%;background:#fff;display:inline-block"></span>مباشر</div>
+      <div class="badge"><span style="width:6px;height:6px;border-radius:50%;background:#00B14F;display:inline-block"></span>7 حرفي متاح</div>
+    </div>
+
+    <div class="sheet">
+      <div class="handle"></div>
+      <div class="addr"><span class="dotwrap"><i></i></span><p>حي المعاريف، الدار البيضاء</p><span class="edit">✎</span></div>
+      <div class="hero">
+        <div class="ph">وصف مختصر للعطل أو الخدمة…</div>
+        <div class="hint">مثال: تسريب ماء تحت الحوض فالحمام</div>
+      </div>
+      <div class="chips">
+        <div class="chip on"><span class="ic">🔧</span><span><b>سباكة</b><small>120 درهم</small></span></div>
+        <div class="chip"><span class="ic">⚡</span><span><b>كهرباء</b><small>150 درهم</small></span></div>
+        <div class="chip"><span class="ic">❄️</span><span><b>تكييف</b><small>200 درهم</small></span></div>
+      </div>
+      <div class="more"><p>تفاصيل إضافية</p><span>صورة · استعجال · مزايدة ⌄</span></div>
+      <div class="price">
+        <div><div class="lbl">السعر المقترح</div><div class="val">120 <small>درهم</small></div></div>
+        <div class="stepper"><div>–</div><div>+</div></div>
+      </div>
+      <div class="cta">
+        <div class="primary">نشر الطلب للحرفيين</div>
+        <div class="circle">👤</div>
+      </div>
+    </div>
+  </div>
+  <div class="label">2) البطاقة المختصرة: الوصف بطل + chips أفقية</div>
+</div>
+
+<!-- PHONE 3 : DETAILS OPEN -->
+<div class="wrap">
+  <div class="phone" dir="rtl">
+    <div class="map">
+      <div class="street" style="left:0;right:0;top:150px;height:16px;transform:rotate(-3deg)"></div>
+      <div class="tint"></div>
+      <div class="pin" style="top:190px;left:110px"><span>🔧</span></div>
+      <div class="pin" style="top:230px;right:80px"><span>⚡</span></div>
+    </div>
+    <div class="status"><span>9:43</span><span>◐ ▮▮▮</span></div>
+    <div class="hud">
+      <div class="iconbtn">☰</div>
+      <div class="locpill"><span class="dot"></span>حي المعاريف، الدار البيضاء<span style="color:#00B14F">✎</span></div>
+    </div>
+
+    <div class="sheet">
+      <div class="handle"></div>
+      <div class="addr"><span class="dotwrap"><i></i></span><p>حي المعاريف، الدار البيضاء</p><span class="edit">✎</span></div>
+      <div class="hero" style="border-color:#00B14F">
+        <div style="font-size:13px;color:#141619;font-weight:800">تسريب ماء تحت الحوض</div>
+        <div class="hint">الوصف: تسريب ماء تحت الحوض فالحمام</div>
+      </div>
+      <div class="chips">
+        <div class="chip on"><span class="ic">🔧</span><span><b>سباكة</b><small>120 درهم</small></span></div>
+        <div class="chip"><span class="ic">⚡</span><span><b>كهرباء</b><small>150 درهم</small></span></div>
+      </div>
+      <div class="more" style="border-top:none"><p>إخفاء التفاصيل</p><span>صورة · استعجال · مزايدة ⌃</span></div>
+      <div class="details">
+        <div class="scenario">
+          <div class="on">🔥 تسريب مستعجل</div>
+          <div>🚿 حوض مسدود</div>
+          <div>🔧 صنبور</div>
+        </div>
+        <div class="field"><span>📷 إضافة صورة للعطل</span><span>＋</span></div>
+        <div class="urgent"><span>⚠️ مستعجل (خلال ساعة)</span><span class="toggle"><i></i></span></div>
+      </div>
+      <div class="price" style="margin-top:10px">
+        <div><div class="lbl">السعر المقترح</div><div class="val">120 <small>درهم</small></div></div>
+        <div class="stepper"><div>–</div><div>+</div></div>
+      </div>
+      <div class="cta">
+        <div class="primary">نشر الطلب للحرفيين</div>
+        <div class="circle">👤</div>
+      </div>
+    </div>
+  </div>
+  <div class="label">3) بعد الضغط على «تفاصيل إضافية»</div>
+</div>
+
+</body>
+</html>

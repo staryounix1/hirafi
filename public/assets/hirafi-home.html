@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/>
+<title>حِرفيس - Hirafis | طلب أقرب معلّم بالمغرب</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet"/>
+<style>
+  :root{
+    --brand-50:#ecfdf5;
+    --brand-100:#d1fae5;
+    --brand-400:#34d399;
+    --brand-500:#10b981;
+    --brand-600:#00a859;
+    --brand-700:#008a47;
+    --brand-800:#065f46;
+    --slate-50:#f8fafc;
+    --slate-100:#f1f5f9;
+    --slate-200:#e2e8f0;
+    --slate-400:#94a3b8;
+    --slate-500:#64748b;
+    --slate-600:#475569;
+    --slate-700:#334155;
+    --slate-800:#1e293b;
+    --slate-900:#0f172a;
+    --shadow-floating:0 8px 24px -4px rgba(15,23,42,.08),0 2px 6px -1px rgba(15,23,42,.04);
+    --shadow-elevated:0 16px 32px -8px rgba(15,23,42,.12),0 2px 4px rgba(15,23,42,.04);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;}
+  body{
+    font-family:'Tajawal','Plus Jakarta Sans',system-ui,sans-serif;
+    background:var(--slate-100);
+    color:var(--slate-800);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    user-select:none;
+    overflow:hidden;
+  }
+  .phone{
+    position:relative;
+    width:100%;
+    max-width:390px;
+    height:100vh;
+    overflow:hidden;
+    background:#eef3f8;
+    display:flex;
+    flex-direction:column;
+    justify-content:space-between;
+  }
+  @media (min-width:480px){
+    .phone{height:844px;border-radius:34px;box-shadow:0 25px 50px -12px rgba(15,23,42,.35);}
+  }
+
+  /* ================= الخريطة ================= */
+  .map{
+    position:absolute;inset:0;z-index:0;overflow:hidden;
+    background:radial-gradient(circle at 50% 45%,#f5f8fc 0%,#e9eff6 100%);
+  }
+  .map svg.roads{
+    position:absolute;inset:-50%;width:200%;height:200%;
+    transform:rotate(-32deg);
+  }
+  .street-label{
+    position:absolute;top:96px;right:24px;transform:rotate(-12deg);
+    font-size:11px;font-weight:700;color:var(--slate-600);
+    background:rgba(255,255,255,.85);border:1px solid rgba(226,232,240,.6);
+    padding:2px 10px;border-radius:6px;box-shadow:0 1px 2px rgba(15,23,42,.06);
+    white-space:nowrap;
+  }
+
+  /* ================= الدبابيس ================= */
+  .pin{position:absolute;z-index:10;}
+  .pin .bubble{
+    width:36px;height:36px;border-radius:14px;background:#fff;
+    border:2px solid var(--brand-500);color:var(--brand-600);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:var(--shadow-elevated);
+  }
+  .pin .bubble svg{width:20px;height:20px;}
+  .pin .bubble.round{border-radius:50%;width:32px;height:32px;}
+  .pin .bubble.round svg{width:16px;height:16px;}
+  .pin .tag{
+    position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);
+    background:rgba(15,23,42,.85);color:#fff;font-size:10px;font-weight:700;
+    padding:2px 8px;border-radius:999px;white-space:nowrap;
+  }
+  .pin-green{top:37%;left:22%;transform:translate(-50%,-50%);animation:bob 3.5s ease-in-out infinite;}
+  .pin-amber{top:43%;right:22%;transform:translate(50%,-50%);}
+  .pin-amber .bubble{border-color:#fbbf24;color:#f59e0b;}
+  .pin-blue{top:28%;left:45%;transform:translate(-50%,-50%);}
+  .pin-blue .bubble{border-color:#60a5fa;color:#2563eb;}
+  @keyframes bob{0%,100%{margin-top:0}50%{margin-top:-8px}}
+
+  /* موقع الخدمة */
+  .center-pin{
+    position:absolute;top:48%;left:50%;transform:translate(-50%,-50%);
+    z-index:20;display:flex;flex-direction:column;align-items:center;pointer-events:none;
+  }
+  .service-badge{
+    display:flex;align-items:center;gap:6px;margin-bottom:10px;
+    background:rgba(255,255,255,.95);border:1px solid #f1f5f9;
+    padding:6px 14px;border-radius:999px;box-shadow:var(--shadow-floating);
+  }
+  .service-badge .dot{
+    position:relative;width:8px;height:8px;border-radius:50%;background:var(--brand-500);
+  }
+  .service-badge .dot::after{
+    content:'';position:absolute;inset:0;border-radius:50%;background:var(--brand-500);
+    animation:ping 1.6s cubic-bezier(0,0,.2,1) infinite;
+  }
+  @keyframes ping{75%,100%{transform:scale(2.2);opacity:0}}
+  .service-badge span.txt{font-size:12px;font-weight:800;color:var(--slate-800);}
+  .pin-wrap{position:relative;display:flex;align-items:center;justify-content:center;}
+  .pulse{
+    position:absolute;width:56px;height:56px;border-radius:50%;
+    background:rgba(16,185,129,.25);animation:pulseRing 2.2s cubic-bezier(.215,.61,.355,1) infinite;
+  }
+  @keyframes pulseRing{0%{transform:scale(.75);opacity:.75}100%{transform:scale(2.2);opacity:0}}
+  .pin-outer{
+    position:relative;width:48px;height:48px;border-radius:50%;background:#fff;padding:4px;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 12px 24px -8px rgba(15,23,42,.35);
+    box-shadow:0 12px 24px -8px rgba(15,23,42,.35),0 0 0 4px rgba(16,185,129,.2);
+  }
+  .pin-inner{
+    width:100%;height:100%;border-radius:50%;
+    background:linear-gradient(45deg,var(--brand-700),var(--brand-500));
+    display:flex;align-items:center;justify-content:center;color:#fff;
+  }
+  .pin-inner svg{width:20px;height:20px;}
+
+  /* ================= الشريط العلوي ================= */
+  .topbar{
+    position:relative;z-index:30;padding:38px 16px 0;
+    display:flex;flex-direction:column;gap:10px;pointer-events:none;
+  }
+  .topbar > *{pointer-events:auto;}
+  .glass{
+    background:rgba(255,255,255,.94);
+    backdrop-filter:blur(16px);
+    border:1px solid rgba(255,255,255,.9);
+    box-shadow:var(--shadow-floating),0 0 0 1px rgba(15,23,42,.05);
+  }
+  .top-row{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  .location-card{
+    flex:1;display:flex;align-items:center;justify-content:space-between;gap:12px;
+    border-radius:16px;padding:10px 16px;cursor:pointer;overflow:hidden;
+  }
+  .location-card .start{display:flex;align-items:center;gap:12px;overflow:hidden;}
+  .live-dot{position:relative;width:12px;height:12px;flex:none;}
+  .live-dot::before{
+    content:'';position:absolute;inset:0;border-radius:50%;background:var(--brand-500);
+    animation:ping 1.6s cubic-bezier(0,0,.2,1) infinite;opacity:.75;
+  }
+  .live-dot::after{content:'';position:absolute;inset:0;border-radius:50%;background:var(--brand-500);}
+  .addr{text-align:right;overflow:hidden;}
+  .addr .cap{font-size:11px;font-weight:500;color:var(--slate-400);line-height:1.2;margin:0;}
+  .addr .row{display:flex;align-items:center;gap:4px;}
+  .addr h1{margin:0;font-size:16px;font-weight:800;color:var(--slate-800);line-height:1.35;white-space:nowrap;}
+  .addr .row svg{width:14px;height:14px;color:var(--slate-400);flex:none;}
+  .change-pill{
+    font-size:12px;font-weight:700;color:var(--brand-700);
+    background:var(--brand-50);border:1px solid var(--brand-100);
+    padding:4px 10px;border-radius:12px;white-space:nowrap;flex:none;
+  }
+  .menu-btn{
+    width:48px;height:48px;flex:none;border-radius:16px;border:1px solid rgba(255,255,255,.9);
+    background:rgba(255,255,255,.94);backdrop-filter:blur(16px);
+    color:var(--slate-700);display:flex;align-items:center;justify-content:center;
+    box-shadow:var(--shadow-floating),0 0 0 1px rgba(15,23,42,.05);cursor:pointer;
+  }
+  .menu-btn svg{width:24px;height:24px;}
+
+  .count-pill{
+    align-self:flex-start;
+    display:inline-flex;align-items:center;gap:8px;
+    padding:6px 14px;border-radius:999px;
+    font-size:12px;font-weight:600;color:var(--slate-700);
+  }
+  .count-pill .pulse-dot{width:8px;height:8px;border-radius:50%;background:#10b981;animation:blink 1.8s ease-in-out infinite;}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+  .count-pill b{color:var(--brand-700);font-weight:800;}
+  .count-pill svg{width:14px;height:14px;color:var(--brand-600);}
+
+  /* ================= أزرار الخريطة ================= */
+  .controls{
+    position:relative;z-index:20;display:flex;flex-direction:column;align-items:flex-end;
+    gap:10px;padding:0 16px;margin-bottom:8px;pointer-events:none;
+  }
+  .controls > *{pointer-events:auto;}
+  .ctl-btn{
+    width:44px;height:44px;border-radius:16px;display:flex;align-items:center;justify-content:center;
+    color:var(--slate-700);cursor:pointer;border:1px solid rgba(255,255,255,.9);
+    background:rgba(255,255,255,.94);backdrop-filter:blur(16px);
+    box-shadow:var(--shadow-elevated),0 0 0 1px rgba(15,23,42,.05);
+  }
+  .ctl-btn svg{width:20px;height:20px;}
+  .ctl-btn.green svg{color:var(--brand-600);}
+  .zoom-stack{display:flex;flex-direction:column;border-radius:16px;overflow:hidden;}
+  .zoom-stack .ctl-btn{border-radius:0;box-shadow:none;}
+  .zoom-stack .ctl-btn + .ctl-btn{border-top:1px solid var(--slate-100);}
+  .layer-btn{
+    display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:16px;
+    font-size:12px;font-weight:700;color:var(--slate-700);cursor:pointer;
+    border:1px solid rgba(255,255,255,.9);background:rgba(255,255,255,.94);
+    backdrop-filter:blur(16px);box-shadow:var(--shadow-elevated),0 0 0 1px rgba(15,23,42,.05);
+  }
+  .layer-btn svg{width:16px;height:16px;color:var(--brand-600);}
+
+  /* ================= اللوحة السفلية ================= */
+  .sheet{
+    position:relative;z-index:30;background:#fff;border-top:1px solid var(--slate-100);
+    border-radius:30px 30px 0 0;
+    box-shadow:0 -10px 35px rgba(15,23,42,.10);
+    padding:10px 16px 22px;
+  }
+  .handle{display:flex;justify-content:center;padding-bottom:10px;}
+  .handle span{width:44px;height:6px;border-radius:999px;background:var(--slate-200);}
+
+  .categories{
+    display:flex;align-items:center;gap:8px;overflow-x:auto;padding-bottom:12px;
+    scrollbar-width:none;
+  }
+  .categories::-webkit-scrollbar{display:none;}
+  .cat{
+    display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:12px;
+    font-size:12px;white-space:nowrap;flex:none;cursor:pointer;
+    background:var(--slate-50);border:1px solid rgba(226,232,240,.8);
+    color:var(--slate-600);font-weight:600;font-family:inherit;
+  }
+  .cat .ico{font-size:14px;}
+  .cat.active{
+    background:var(--brand-50);border:2px solid var(--brand-500);
+    color:var(--brand-700);font-weight:700;padding:7px 13px;
+  }
+
+  .price-bar{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    background:rgba(248,250,252,.9);border:1px solid rgba(226,232,240,.7);
+    border-radius:16px;padding:12px;margin-bottom:14px;
+  }
+  .price-bar .txt{display:flex;flex-direction:column;text-align:right;padding-right:4px;}
+  .price-bar .cap{font-size:11px;font-weight:500;color:var(--slate-500);}
+  .price-bar .sub{font-size:12px;font-weight:800;color:var(--slate-800);}
+  .stepper{
+    display:flex;align-items:center;gap:8px;background:#fff;padding:4px 8px;
+    border-radius:12px;border:1px solid rgba(226,232,240,.8);
+    box-shadow:0 1px 2px rgba(15,23,42,.05);
+  }
+  .stepper button{
+    width:32px;height:32px;border-radius:8px;border:none;cursor:pointer;
+    font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;
+    font-family:inherit;
+  }
+  .stepper .minus{background:var(--slate-100);color:var(--slate-700);}
+  .stepper .plus{background:var(--brand-100);color:var(--brand-800);}
+  .stepper .price{
+    font-family:'Plus Jakarta Sans',sans-serif;font-size:16px;font-weight:800;
+    color:var(--slate-900);min-width:72px;text-align:center;font-variant-numeric:tabular-nums;
+  }
+
+  .actions{display:flex;align-items:center;gap:10px;}
+  .cta{
+    flex:1;height:56px;border:none;border-radius:16px;cursor:pointer;
+    background:linear-gradient(90deg,var(--brand-700),var(--brand-600) 50%,var(--brand-500));
+    color:#fff;display:flex;align-items:center;justify-content:center;gap:10px;
+    box-shadow:0 10px 24px -4px rgba(0,168,89,.38);
+    font-family:inherit;font-size:16px;font-weight:800;letter-spacing:.3px;
+  }
+  .cta svg{width:20px;height:20px;}
+  .options-btn{
+    width:56px;height:56px;flex:none;border-radius:16px;cursor:pointer;
+    background:var(--slate-100);border:1px solid rgba(226,232,240,.8);
+    color:var(--slate-700);display:flex;align-items:center;justify-content:center;
+  }
+  .options-btn svg{width:24px;height:24px;}
+
+  .trust{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    margin-top:14px;padding-top:10px;border-top:1px solid var(--slate-100);
+    font-size:11px;color:var(--slate-600);font-weight:500;
+  }
+  .trust .ok{display:flex;align-items:center;gap:4px;color:#047857;font-weight:800;white-space:nowrap;}
+  .trust .ok svg{width:16px;height:16px;color:#059669;flex:none;}
+  .trust .meta{display:flex;align-items:center;gap:6px;color:var(--slate-500);white-space:nowrap;}
+  .trust .meta i{width:4px;height:4px;border-radius:50%;background:var(--slate-300,#cbd5e1);}
+</style>
+</head>
+<body>
+
+<main class="phone">
+
+  <!-- ===== الخريطة ===== -->
+  <div class="map">
+    <svg class="roads" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" preserveAspectRatio="xMidYMid slice">
+      <rect fill="#dceee2" opacity=".75" rx="8" width="110" height="120" x="435" y="445"></rect>
+      <rect fill="#dceee2" opacity=".7" rx="8" width="130" height="90" x="655" y="355"></rect>
+      <g fill="#efece4" opacity=".95" stroke="#d8d2c5" stroke-width="1.2">
+        <rect height="240" rx="6" width="130" x="240" y="320"></rect>
+        <rect fill="#e6e0d3" height="40" rx="2" width="45" x="255" y="335"></rect>
+        <rect fill="#e6e0d3" height="40" rx="2" width="45" x="310" y="335"></rect>
+        <rect fill="#e6e0d3" height="120" rx="2" width="45" x="255" y="395"></rect>
+        <rect height="200" rx="6" width="110" x="430" y="660"></rect>
+        <rect fill="#e6e0d3" height="30" rx="2" width="70" x="450" y="680"></rect>
+        <rect fill="#e6e0d3" height="30" rx="2" width="70" x="450" y="720"></rect>
+        <rect height="170" rx="6" width="150" x="620" y="560"></rect>
+        <rect fill="#e6e0d3" height="34" rx="2" width="50" x="640" y="580"></rect>
+        <rect fill="#e6e0d3" height="34" rx="2" width="50" x="700" y="580"></rect>
+        <rect height="150" rx="6" width="120" x="855" y="420"></rect>
+        <rect height="130" rx="6" width="130" x="180" y="700"></rect>
+        <rect fill="#e6e0d3" height="36" rx="2" width="60" x="200" y="720"></rect>
+      </g>
+      <g stroke="#fff" stroke-linecap="round">
+        <line x1="-100" y1="300" x2="1300" y2="300" stroke-width="46"></line>
+        <line x1="-100" y1="640" x2="1300" y2="640" stroke-width="34"></line>
+        <line x1="-100" y1="900" x2="1300" y2="900" stroke-width="24"></line>
+        <line x1="180" y1="-100" x2="180" y2="1300" stroke-width="30"></line>
+        <line x1="560" y1="-100" x2="560" y2="1300" stroke-width="40"></line>
+        <line x1="810" y1="-100" x2="810" y2="1300" stroke-width="26"></line>
+        <line x1="1030" y1="-100" x2="1030" y2="1300" stroke-width="44"></line>
+      </g>
+      <g stroke="#b4c8df" stroke-width="1.6" opacity=".9">
+        <line x1="-100" y1="277" x2="1300" y2="277"></line>
+        <line x1="-100" y1="323" x2="1300" y2="323"></line>
+        <line x1="157" y1="-100" x2="157" y2="1300"></line>
+        <line x1="203" y1="-100" x2="203" y2="1300"></line>
+        <line x1="537" y1="-100" x2="537" y2="1300"></line>
+        <line x1="583" y1="-100" x2="583" y2="1300"></line>
+      </g>
+      <line opacity=".7" stroke="#eab308" stroke-dasharray="14 10" stroke-width="1.5" x1="100" x2="1150" y1="210" y2="210"></line>
+    </svg>
+
+    <div class="street-label">مسجد حمزة بن عبدالمطلب</div>
+
+    <!-- دبابيس الحرفيين -->
+    <div class="pin pin-blue"><div class="bubble round">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"></path></svg>
+    </div></div>
+
+    <div class="pin pin-green"><div class="bubble">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z"></path></svg>
+      </div>
+      <span class="tag">معلم رشيد • 3 د</span>
+    </div>
+
+    <div class="pin pin-amber"><div class="bubble round">
+      <svg viewBox="0 0 20 20" fill="currentColor"><path d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z"/></svg>
+    </div></div>
+
+    <!-- موقع الخدمة -->
+    <div class="center-pin">
+      <div class="service-badge"><span class="dot"></span><span class="txt">موقع الخدمة</span></div>
+      <div class="pin-wrap">
+        <div class="pulse"></div>
+        <div class="pin-outer">
+          <div class="pin-inner">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== الشريط العلوي ===== -->
+  <header class="topbar">
+    <div class="top-row">
+      <div class="location-card glass">
+        <div class="start">
+          <span class="live-dot"></span>
+          <div class="addr">
+            <p class="cap">موقع الخدمة الحالي</p>
+            <div class="row">
+              <h1>الصخيرات، المركز</h1>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 9l-7 7-7-7"></path></svg>
+            </div>
+          </div>
+        </div>
+        <span class="change-pill">تغيير</span>
+      </div>
+
+      <button class="menu-btn" type="button" aria-label="القائمة الرئيسية">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h11M4 17h16"></path></svg>
+      </button>
+    </div>
+
+    <div class="count-pill glass">
+      <span class="pulse-dot"></span>
+      <span><b>16 حِرفي</b> متاح الآن بالقرب منك</span>
+      <svg viewBox="0 0 20 20" fill="currentColor"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"/></svg>
+    </div>
+  </header>
+
+  <!-- ===== أزرار الخريطة ===== -->
+  <aside class="controls">
+    <button class="ctl-btn green" type="button" aria-label="تحديد موقعي">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7" stroke-width="2"></circle><line x1="12" x2="12" y1="2" y2="5"></line><line x1="12" x2="12" y1="19" y2="22"></line><line x1="2" x2="5" y1="12" y2="12"></line><line x1="19" x2="22" y1="12" y2="12"></line><circle cx="12" cy="12" fill="currentColor" r="2"></circle></svg>
+    </button>
+
+    <div class="zoom-stack">
+      <button class="ctl-btn" type="button" aria-label="تكبير الخريطة">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" x2="12" y1="5" y2="19"></line><line x1="5" x2="19" y1="12" y2="12"></line></svg>
+      </button>
+      <button class="ctl-btn" type="button" aria-label="تصغير الخريطة">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" x2="19" y1="12" y2="12"></line></svg>
+      </button>
+    </div>
+
+    <button class="layer-btn" type="button" aria-label="تغيير نوع الخريطة">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+      <span>قياسي</span>
+    </button>
+  </aside>
+
+  <!-- ===== اللوحة السفلية ===== -->
+  <section class="sheet">
+    <div class="handle"><span></span></div>
+
+    <div class="categories">
+      <button class="cat active" type="button"><span class="ico">🔧</span><span>سباكة (Plomberie)</span></button>
+      <button class="cat" type="button"><span class="ico">⚡</span><span>كهرباء منزلية</span></button>
+      <button class="cat" type="button"><span class="ico">🎨</span><span>صباغة وديكور</span></button>
+      <button class="cat" type="button"><span class="ico">🪚</span><span>نجارة</span></button>
+    </div>
+
+    <div class="price-bar">
+      <div class="txt">
+        <span class="cap">التسعيرة المقترحة للخدمة</span>
+        <span class="sub">تدخل أولي وفحص العطل</span>
+      </div>
+      <div class="stepper">
+        <button class="minus" id="btn-price-minus" type="button">-</button>
+        <span class="price" id="price-display">120 د.م</span>
+        <button class="plus" id="btn-price-plus" type="button">+</button>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="cta" id="btn-request-craftsman" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" x2="16.65" y1="21" y2="16.65"></line></svg>
+        <span id="cta-button-text">بحث عن معلّم • <span id="cta-price">120 درهم</span></span>
+      </button>
+
+      <button class="options-btn" type="button" aria-label="مزيد من الخيارات">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+      </button>
+    </div>
+
+    <div class="trust">
+      <div class="ok">
+        <svg viewBox="0 0 20 20" fill="currentColor"><path d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"/></svg>
+        <span>حرفيون معتمدون</span>
+      </div>
+      <div class="meta">
+        <span>وصول فوري (~3 د)</span>
+        <i></i>
+        <span>دفع كاش</span>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+  let currentPrice = 120;
+  const priceDisplay = document.getElementById('price-display');
+  const ctaPrice = document.getElementById('cta-price');
+
+  function updatePrice(newPrice) {
+    if (newPrice < 60) return;
+    currentPrice = newPrice;
+    priceDisplay.textContent = currentPrice + ' د.م';
+    ctaPrice.textContent = currentPrice + ' درهم';
+  }
+
+  document.getElementById('btn-price-plus').addEventListener('click', () => updatePrice(currentPrice + 10));
+  document.getElementById('btn-price-minus').addEventListener('click', () => updatePrice(currentPrice - 10));
+
+  const pills = document.querySelectorAll('.cat');
+  pills.forEach((pill) => {
+    pill.addEventListener('click', () => pills.forEach(p => p.classList.remove('active')) || pill.classList.add('active'));
+  });
+
+  const ctaText = document.getElementById('cta-button-text');
+  document.getElementById('btn-request-craftsman').addEventListener('click', () => {
+    ctaText.textContent = 'جاري البحث عن معلّم قريب...';
+    setTimeout(() => { ctaText.textContent = 'تم إرسال الطلب لـ 16 حِرفي بنجاح ✓'; }, 1500);
+  });
+</script>
+
+</body>
+</html>
