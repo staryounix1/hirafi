@@ -1425,7 +1425,7 @@ class HirafiRepository(
     suspend fun craftsmanAcceptGate(): WalletAcceptGate = walletSummary().gate()
 
     suspend fun requestWalletTopup(amount: Int, method: TopupMethod): Result<Unit> {
-        if (amount !in WalletPolicy.TOPUP_PRESETS) {
+        if (!WalletPolicy.isValidTopup(amount)) {
             return Result.failure(IllegalArgumentException("مبلغ الشحن غير مسموح به"))
         }
         loadWallet()

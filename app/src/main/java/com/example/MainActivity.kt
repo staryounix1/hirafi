@@ -438,10 +438,22 @@ fun HirafiAppRoot(
                             }
 
                             composable("wallet") {
-                                CraftsmanWalletScreen(
-                                    viewModel = viewModel,
-                                    onBack = { navController.popBackStack() }
-                                )
+                                if (session.role == UserRole.CRAFTSMAN) {
+                                    CraftsmanWalletScreen(
+                                        viewModel = viewModel,
+                                        onBack = { navController.popBackStack() },
+                                        onOpenRecharge = { navController.navigate("wallet/recharge") }
+                                    )
+                                }
+                            }
+
+                            composable("wallet/recharge") {
+                                if (session.role == UserRole.CRAFTSMAN) {
+                                    com.example.ui.screens.WalletRechargeScreen(
+                                        viewModel = viewModel,
+                                        onBack = { navController.popBackStack() }
+                                    )
+                                }
                             }
 
                             composable("profile") {

@@ -9,7 +9,11 @@ import kotlin.math.roundToInt
 object WalletPolicy {
     const val COMMISSION_RATE = 0.15
     const val MIN_BALANCE = 50
+    const val MIN_TOPUP = 100
+    const val MAX_TOPUP = 10_000
     val TOPUP_PRESETS = listOf(300, 500, 1000)
+
+    fun isValidTopup(amount: Int): Boolean = amount in MIN_TOPUP..MAX_TOPUP
 
     fun commissionFor(acceptedPrice: Int): Int =
         (acceptedPrice.coerceAtLeast(0) * COMMISSION_RATE).roundToInt()
@@ -41,6 +45,7 @@ enum class TopupMethod(val dbValue: String) {
     CASH_PLUS("cash_plus"),
     CMI_CARD("cmi_card"),
     BANK_APP("bank_app"),
+    WAFACASH("wafacash"),
     ADMIN("admin");
 
     companion object {

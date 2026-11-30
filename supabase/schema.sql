@@ -698,7 +698,7 @@ create table if not exists public.wallet_transactions (
   status text not null default 'done' check (status in ('pending', 'done')),
   amount integer not null default 0 check (amount >= 0),
   request_id text,
-  method text check (method in ('cash_plus', 'cmi_card', 'bank_app', 'admin')),
+  method text check (method in ('cash_plus', 'cmi_card', 'bank_app', 'wafacash', 'admin')),
   note text not null default '',
   created_at timestamptz not null default now(),
   confirmed_at timestamptz
@@ -708,6 +708,11 @@ create table if not exists public.wallet_transactions (
 alter table public.wallet_transactions drop constraint if exists wallet_transactions_kind_check;
 alter table public.wallet_transactions add constraint wallet_transactions_kind_check
   check (kind in ('topup', 'commission', 'free_job', 'refund'));
+
+-- Same for the top-up method list (added Wafacash).
+alter table public.wallet_transactions drop constraint if exists wallet_transactions_method_check;
+alter table public.wallet_transactions add constraint wallet_transactions_method_check
+  check (method in ('cash_plus', 'cmi_card', 'bank_app', 'wafacash', 'admin'));
 
 create index if not exists idx_wallet_tx_craftsman_created
   on public.wallet_transactions (craftsman_id, created_at desc);

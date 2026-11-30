@@ -91,14 +91,13 @@ private enum class WalletFilter(val label: String) {
 @Composable
 fun CraftsmanWalletScreen(
     viewModel: HirafiViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenRecharge: () -> Unit
 ) {
     val context = LocalContext.current
     val summary by viewModel.walletSummary.collectAsStateWithLifecycle()
     val transactions by viewModel.walletTransactions.collectAsStateWithLifecycle()
     var filter by remember { mutableStateOf(WalletFilter.ALL) }
-    var selectedAmount by remember { mutableIntStateOf(WalletPolicy.TOPUP_PRESETS.first()) }
-    var selectedMethod by remember { mutableStateOf(TopupMethod.CASH_PLUS) }
 
     LaunchedEffect(Unit) { viewModel.refreshWallet() }
 
@@ -151,13 +150,7 @@ fun CraftsmanWalletScreen(
         ) {
             item { WalletBalanceCard(summary) }
             item {
-                WalletTopupCard(
-                    selectedAmount = selectedAmount,
-                    selectedMethod = selectedMethod,
-                    onAmountChange = { selectedAmount = it },
-                    onMethodChange = { selectedMethod = it },
-                    onTopup = { viewModel.requestWalletTopup(selectedAmount, selectedMethod) }
-                )
+                WalletTopupEntryCard(onOpenRecharge = onOpenRecharge)
             }
             item { WalletCommissionNote(summary) }
             item { WalletWeekMetrics(summary) }
@@ -289,75 +282,37 @@ private fun WalletPill(label: String, background: Color, content: Color) {
 }
 
 @Composable
-private fun WalletTopupCard(
-    selectedAmount: Int,
-    selectedMethod: TopupMethod,
-    onAmountChange: (Int) -> Unit,
-    onMethodChange: (TopupMethod) -> Unit,
-    onTopup: () -> Unit
-) {
+private fun WalletTopupEntryCard(onOpenRecharge: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         color = Color.White
     ) {
         Column(Modifier.padding(18.dp)) {
-            Text("شحن رصيد المحفظة", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = WalletNavy)
-            Spacer(Modifier.height(4.dp))
-            Text("المبلغ يبقى ملكك ويُخصم منه فقط عمولة كل خدمة مكتملة.", fontSize = 11.5.sp, color = Color(0xFF64748B))
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                WalletPolicy.TOPUP_PRESETS.forEach { amount ->
-                    val selected = amount == selectedAmount
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (selected) WepeEmeraldSoft else WepeSoftCard)
-                            .border(1.dp, if (selected) WepeEmerald else Color.Transparent, RoundedCornerShape(14.dp))
-                            .clickable { onAmountChange(amount) }
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            "$amount د.م",
-                            fontSize = 13.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) WepeEmeraldDark else WalletNavy
-                        )
-                    }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(WepeEmeraldSoft),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.AccountBalanceWallet, contentDescription = null, tint = WepeEmerald, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("شحن رصيد المحفظة", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = WalletNavy)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "${WalletPolicy.TOPUP_PRESETS.joinToString(" / ")} د.م أو مبلغ مخصص — البطاقة البنكية، CIH، كاش بلس، وفاش كاش.",
+                        fontSize = 11.5.sp,
+                        color = Color(0xFF64748B)
+                    )
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    TopupMethod.CASH_PLUS to "Cash Plus",
-                    TopupMethod.CMI_CARD to "بطاقة CMI",
-                    TopupMethod.BANK_APP to "تطبيق بنكي"
-                ).forEach { (method, label) ->
-                    val selected = method == selectedMethod
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (selected) WepeEmeraldSoft else WepeSoftCard)
-                            .border(1.dp, if (selected) WepeEmerald else Color.Transparent, RoundedCornerShape(12.dp))
-                            .clickable { onMethodChange(method) }
-                            .padding(vertical = 9.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            label,
-                            fontSize = 11.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) WepeEmeraldDark else Color(0xFF475569)
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
             Button(
-                onClick = onTopup,
+                onClick = onOpenRecharge,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
@@ -368,14 +323,6 @@ private fun WalletTopupCard(
                 Spacer(Modifier.width(8.dp))
                 Text("شحن رصيد المحفظة الآن", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 14.sp)
             }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "يُضاف الرصيد بعد تأكيد الدفع من طرف الإدارة.",
-                fontSize = 10.5.sp,
-                color = Color(0xFF94A3B8),
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center
-            )
         }
     }
 }
@@ -665,6 +612,7 @@ private fun paymentLabel(method: TopupMethod): String = when (method) {
     TopupMethod.CASH_PLUS -> "Cash Plus"
     TopupMethod.CMI_CARD -> "بطاقة CMI"
     TopupMethod.BANK_APP -> "تطبيق بنكي"
+    TopupMethod.WAFACASH -> "وفاش كاش"
     TopupMethod.ADMIN -> "إدارة"
 }
 
