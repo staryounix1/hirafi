@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.Edit
@@ -100,6 +101,7 @@ fun HirafiDrawerContent(
     onNavigate: (String) -> Unit,
     onCityClick: () -> Unit,
     onLanguageClick: () -> Unit = {},
+    walletBalance: Int = 0,
     onLogout: () -> Unit
 ) {
     var showLogoutDialog by remember { mutableStateOf(false) }
@@ -261,6 +263,16 @@ fun HirafiDrawerContent(
                         icon = Icons.Rounded.History,
                         selected = currentRoute == "orders",
                         onClick = { onNavigate("orders") }
+                    )
+                }
+                if (session.role == UserRole.CRAFTSMAN) {
+                    DrawerNavItem(
+                        label = s.navWallet,
+                        icon = Icons.Rounded.AccountBalanceWallet,
+                        selected = currentRoute == "wallet",
+                        badgeText = "${formatDrawerBalance(walletBalance)} د.م",
+                        onClick = { onNavigate("wallet") },
+                        testTag = "drawer_wallet_item"
                     )
                 }
                 if (AccountRolePolicy.canAccessIdentityVerification(session)) {
@@ -597,3 +609,5 @@ private fun DrawerNavItem(
         }
     }
 }
+
+private fun formatDrawerBalance(amount: Int): String = String.format(java.util.Locale.US, "%,d", amount).replace(',', '.')

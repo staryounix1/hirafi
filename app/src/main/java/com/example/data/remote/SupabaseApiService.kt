@@ -305,4 +305,36 @@ interface SupabaseApiService {
         @Header("Authorization") bearer: String,
         @Body body: SupabaseReviewDto
     ): Response<Unit>
+
+    // ---- Craftsman Commission Wallet ----
+
+    @GET("rest/v1/wallet_transactions?select=*&order=created_at.desc")
+    suspend fun getWalletTransactions(
+        @Header("apikey") apiKey: String,
+        @Header("Authorization") bearer: String,
+        @Query("craftsman_id") craftsmanIdFilter: String
+    ): Response<List<SupabaseWalletTransactionDto>>
+
+    @GET("rest/v1/wallet_transactions?select=*&kind=eq.topup&status=eq.pending&order=created_at.asc")
+    suspend fun getPendingWalletTopups(
+        @Header("apikey") apiKey: String,
+        @Header("Authorization") bearer: String
+    ): Response<List<SupabaseWalletTransactionDto>>
+
+    @Headers("Prefer: resolution=ignore-duplicates,return=representation")
+    @POST("rest/v1/wallet_transactions")
+    suspend fun postWalletTransaction(
+        @Header("apikey") apiKey: String,
+        @Header("Authorization") bearer: String,
+        @Body body: SupabaseWalletTransactionDto
+    ): Response<List<SupabaseWalletTransactionDto>>
+
+    @Headers("Prefer: return=minimal")
+    @PATCH("rest/v1/wallet_transactions")
+    suspend fun patchWalletTransaction(
+        @Header("apikey") apiKey: String,
+        @Header("Authorization") bearer: String,
+        @Query("id") idFilter: String,
+        @Body body: SupabaseWalletTransactionPatchDto
+    ): Response<Unit>
 }

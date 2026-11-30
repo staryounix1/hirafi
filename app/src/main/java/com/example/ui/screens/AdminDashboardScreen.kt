@@ -66,6 +66,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -95,6 +96,7 @@ import com.example.data.model.RequestStatus
 import com.example.data.model.ServiceRequest
 import com.example.data.model.UserRole
 import com.example.data.model.VerificationSubmission
+import com.example.data.model.WalletTransaction
 import com.example.ui.components.ObsidianHeroBrush
 import com.example.ui.i18n.AppLanguage
 import com.example.ui.i18n.hirafiStrings
@@ -193,6 +195,7 @@ fun AdminDashboardScreen(
     val users by viewModel.adminUsers.collectAsStateWithLifecycle()
     val requests by viewModel.adminAllRequests.collectAsStateWithLifecycle()
     val authorizedAdmins by viewModel.authorizedAdmins.collectAsStateWithLifecycle()
+    val pendingWalletTopups by viewModel.pendingWalletTopups.collectAsStateWithLifecycle()
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var kycStatusFilter by remember { mutableStateOf<IdentityVerificationStatus?>(null) }
@@ -215,6 +218,8 @@ fun AdminDashboardScreen(
 
     val pendingKycCount = verifications.count { it.status == IdentityVerificationStatus.PENDING_REVIEW }
     val overviewMetrics = remember(requests) { AdminDashboardAnalytics.computeOverviewMetrics(requests) }
+
+    LaunchedEffect(Unit) { viewModel.refreshPendingWalletTopups() }
 
     val menuContentDesc = when (s.language) {
         AppLanguage.ARABIC -> "القائمة"
@@ -364,6 +369,8 @@ fun AdminDashboardScreen(
                 pendingKycCount = pendingKycCount,
                 metrics = overviewMetrics,
                 authorizedAdmins = authorizedAdmins.map { it.email },
+                pendingWalletTopups = pendingWalletTopups,
+                onConfirmWalletTopup = { viewModel.confirmWalletTopup(it) },
                 onRequestToggleProductionMode = { pendingProductionToggle = it },
                 onOpenAddAdmin = { showAddAdminDialog = true },
                 onRequestRemoveAdmin = { pendingRemoveAdminEmail = it },
@@ -686,6 +693,8 @@ private fun AdminOverviewTab(
     pendingKycCount: Int,
     metrics: AdminOverviewMetrics,
     authorizedAdmins: List<String>,
+    pendingWalletTopups: List<WalletTransaction> = emptyList(),
+    onConfirmWalletTopup: (String) -> Unit = {},
     onRequestToggleProductionMode: (Boolean) -> Unit,
     onOpenAddAdmin: () -> Unit,
     onRequestRemoveAdmin: (String) -> Unit,
@@ -768,6 +777,53 @@ private fun AdminOverviewTab(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (pendingWalletTopups.isNotEmpty()) {
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White
+                ) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(
+                            "طلبات شحن المحفظة المعلقة (${pendingWalletTopups.size})",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = ObsidianBlack
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        pendingWalletTopups.forEach { tx ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        "شحن ${tx.amount} د.م",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = ObsidianBlack
+                                    )
+                                    Text(
+                                        buildString {
+                                            append(tx.method?.dbValue.orEmpty())
+                                            tx.requestId?.let { append(" • $it") }
+                                        },
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                TextButton(onClick = { onConfirmWalletTopup(tx.id) }) {
+                                    Text("تأكيد", color = WepeEmeraldDark, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         // GMV & Completion Rate Hero Row
         item {
             Row(

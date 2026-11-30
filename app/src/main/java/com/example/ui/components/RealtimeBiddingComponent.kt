@@ -106,6 +106,8 @@ import com.example.ui.theme.WepeEmeraldSoft
 import com.example.ui.theme.WepeHairline
 import com.example.ui.theme.WepeSoftCard
 import com.example.ui.theme.UrgentCoralSoft
+import com.example.ui.screens.WalletAcceptGateDialog
+import com.example.ui.viewmodel.AcceptGateDialog
 import com.example.ui.viewmodel.BiddingUiState
 import com.example.ui.viewmodel.RealtimeBiddingViewModel
 
@@ -356,6 +358,14 @@ fun RealtimeBiddingComponent(
                 }
             }
         }
+
+        val acceptGate by viewModel.acceptGate.collectAsStateWithLifecycle()
+        WalletAcceptGateDialog(
+            dialog = acceptGate?.let { AcceptGateDialog(gate = it.gate, requestId = it.requestId) },
+            onProceed = viewModel::proceedAcceptAfterGate,
+            onOpenWallet = viewModel::dismissAcceptGate,
+            onDismiss = viewModel::dismissAcceptGate
+        )
 
         when (val state = uiState) {
             is BiddingUiState.Idle, is BiddingUiState.Loading -> {

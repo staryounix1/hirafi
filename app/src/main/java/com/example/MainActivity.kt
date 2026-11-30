@@ -87,6 +87,7 @@ import com.example.ui.screens.ChatScreen
 import com.example.ui.screens.ClientHomeScreen
 import com.example.ui.screens.CraftsmanDashboardScreen
 import com.example.ui.screens.CraftsmanVerificationScreen
+import com.example.ui.screens.CraftsmanWalletScreen
 import com.example.ui.screens.OrdersHistoryScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.RoleRegistrationScreen
@@ -230,6 +231,14 @@ fun HirafiAppRoot(
         session.isRoleLocked &&
         session.userId == supabaseAuth?.uid
 
+    val walletSummary by viewModel.walletSummary.collectAsStateWithLifecycle()
+
+    LaunchedEffect(session.role, session.userId) {
+        if (session.role == UserRole.CRAFTSMAN) {
+            viewModel.refreshWallet()
+        }
+    }
+
     var askedNotificationPermission by remember { mutableStateOf(false) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -286,6 +295,7 @@ fun HirafiAppRoot(
                         scope.launch { drawerState.close() }
                         showLanguageDialog = true
                     },
+                    walletBalance = walletSummary.balance,
                     onLogout = {
                         scope.launch { drawerState.close() }
                         if (currentRoute != "home") {
@@ -412,7 +422,8 @@ fun HirafiAppRoot(
                                             viewModel = viewModel,
                                             biddingViewModel = biddingViewModel,
                                             onOpenDrawer = { scope.launch { drawerState.open() } },
-                                            onOpenChat = { reqId -> navController.navigate("chat/$reqId") }
+                                            onOpenChat = { reqId -> navController.navigate("chat/$reqId") },
+                                            onNavigateToWallet = { navController.navigate("wallet") }
                                         )
                                     }
                                 }
@@ -423,6 +434,13 @@ fun HirafiAppRoot(
                                     viewModel = viewModel,
                                     onBack = { navController.popBackStack() },
                                     onOpenChat = { reqId -> navController.navigate("chat/$reqId") }
+                                )
+                            }
+
+                            composable("wallet") {
+                                CraftsmanWalletScreen(
+                                    viewModel = viewModel,
+                                    onBack = { navController.popBackStack() }
                                 )
                             }
 

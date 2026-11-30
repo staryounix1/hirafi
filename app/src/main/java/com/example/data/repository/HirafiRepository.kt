@@ -26,6 +26,13 @@ import com.example.data.model.ServiceRequest
 import com.example.data.model.UserRole
 import com.example.data.model.UserSession
 import com.example.data.model.VerificationSubmission
+import com.example.data.model.TopupMethod
+import com.example.data.model.WalletAcceptGate
+import com.example.data.model.WalletPolicy
+import com.example.data.model.WalletSummary
+import com.example.data.model.WalletTransaction
+import com.example.data.model.WalletTransactionKind
+import com.example.data.model.WalletTransactionStatus
 import com.example.data.remote.MapRoutingService
 import com.example.data.remote.SupabaseAdminRepository
 import com.example.data.remote.SupabaseAuthState
@@ -38,6 +45,7 @@ import com.example.data.remote.SupabaseSessionManager
 import com.example.data.remote.SupabaseStorageService
 import com.example.data.remote.SupabaseTimestampParser
 import com.example.data.remote.SupabaseUserProfileRepository
+import com.example.data.remote.SupabaseWalletRepository
 import com.example.ui.i18n.AppLanguage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +59,8 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 import kotlin.math.roundToInt
 
@@ -64,8 +74,18 @@ class HirafiRepository(
     private val supabaseStorageService: SupabaseStorageService? = null
 ) {
     private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val fallbackAuthStateFlow = MutableStateFlow<SupabaseAuthState?>(null).asStateFlow()
     private val fallbackSyncErrorFlow = MutableStateFlow<String?>(null).asStateFlow()
+    private val fallbackAuthStateFlow = MutableStateFlow<SupabaseAuthState?>(null).asStateFlow()
+
+    private val walletRepo: SupabaseWalletRepository? =
+        supabaseSessionManager?.let { SupabaseWalletRepository(it) }
+    private val walletMutex = Mutex()
+    private val _walletTransactions = MutableStateFlow<List<WalletTransaction>>(emptyList())
+    val walletTransactions: StateFlow<List<WalletTransaction>> = _walletTransactions.asStateFlow()
+    @Volatile
+    private var walletLoaded = false
+    @Volatile
+    private var walletLoadedForUser: String? = null
 
     val userSession: Flow<UserSession> = prefs.userSessionFlow
     val appLanguage: Flow<AppLanguage> = prefs.appLanguageFlow
@@ -1376,6 +1396,192 @@ class HirafiRepository(
         }
     }
 
+    // ---- Craftsman commission wallet ----
+
+    suspend fun loadWallet(forceRefresh: Boolean = false) {
+        val session = prefs.userSessionFlow.first()
+        walletMutex.withLock {
+            if (walletLoaded && !forceRefresh && walletLoadedForUser == session.userId) return
+            val allLocal = WalletTransaction.decodeList(prefs.walletLedgerFlow.first())
+            val local = allLocal.filter { it.craftsmanId == session.userId }
+            val others = allLocal.filter { it.craftsmanId != session.userId }
+            val merged = if (walletRepo?.isAuthenticated == true) {
+                walletRepo.fetchTransactions().getOrNull()?.let { remote -> mergeWallet(local, remote) } ?: local
+            } else {
+                local
+            }
+            _walletTransactions.value = merged.sortedByDescending { it.createdAtMillis }
+            persistWallet(merged + others)
+            walletLoaded = true
+            walletLoadedForUser = session.userId
+        }
+    }
+
+    suspend fun walletSummary(forceRefresh: Boolean = false): WalletSummary {
+        loadWallet(forceRefresh)
+        return WalletSummary.from(_walletTransactions.value, freeJobUsed = false)
+    }
+
+    suspend fun craftsmanAcceptGate(): WalletAcceptGate = walletSummary().gate()
+
+    suspend fun requestWalletTopup(amount: Int, method: TopupMethod): Result<Unit> {
+        if (amount !in WalletPolicy.TOPUP_PRESETS) {
+            return Result.failure(IllegalArgumentException("مبلغ الشحن غير مسموح به"))
+        }
+        loadWallet()
+        val session = prefs.userSessionFlow.first()
+        val tx = WalletTransaction(
+            id = UUID.randomUUID().toString(),
+            craftsmanId = session.userId,
+            kind = WalletTransactionKind.TOPUP,
+            status = WalletTransactionStatus.PENDING,
+            amount = amount,
+            method = method,
+            note = "طلب شحن رصيد المحفظة",
+            createdAtMillis = System.currentTimeMillis()
+        )
+        recordWalletTransaction(tx)
+        return walletRepo?.pushTransaction(tx) ?: Result.success(Unit)
+    }
+
+    suspend fun refreshPendingWalletTopups(): List<WalletTransaction> {
+        loadWallet()
+        val local = _walletTransactions.value.filter {
+            it.kind == WalletTransactionKind.TOPUP && it.status == WalletTransactionStatus.PENDING
+        }
+        if (walletRepo?.isAuthenticated == true) {
+            val remote = walletRepo.fetchPendingTopups().getOrNull()
+            if (remote != null) return (remote + local).distinctBy { it.id }
+        }
+        return local
+    }
+
+    suspend fun confirmWalletTopup(transactionId: String): Result<Unit> {        loadWallet()
+        val current = _walletTransactions.value
+        val target = current.firstOrNull { it.id == transactionId } ?: return Result.failure(
+            IllegalStateException("لم تعد حركة الشحن موجودة")
+        )
+        val result = walletRepo?.confirmTopup(transactionId) ?: Result.success(Unit)
+        if (result.isSuccess) {
+            val updated = current.map {
+                if (it.id == transactionId) it.copy(status = WalletTransactionStatus.DONE, createdAtMillis = System.currentTimeMillis()) else it
+            }
+            _walletTransactions.value = updated
+            val others = WalletTransaction.decodeList(prefs.walletLedgerFlow.first())
+                .filter { tx -> updated.none { it.id == tx.id } }
+            persistWallet(updated + others)
+        }
+        return result
+    }
+
+    /**
+     * Charges the 15% commission the moment the craftsman taps "أنا في الطريق" (EN_ROUTE).
+     * The very first job on the platform is free and recorded as a 0 د.م line.
+     */
+    suspend fun chargeCraftsmanCommission(requestId: String, acceptedPrice: Int) {
+        loadWallet()
+        val current = _walletTransactions.value
+        val alreadyCharged = current.any {
+            it.requestId == requestId &&
+                (it.kind == WalletTransactionKind.COMMISSION || it.kind == WalletTransactionKind.FREE_JOB)
+        }
+        if (alreadyCharged) return
+        val freeJobUsed = current.any { it.kind == WalletTransactionKind.FREE_JOB }
+        val session = prefs.userSessionFlow.first()
+        val tx = if (!freeJobUsed) {
+            WalletTransaction(
+                id = UUID.randomUUID().toString(),
+                craftsmanId = session.userId,
+                kind = WalletTransactionKind.FREE_JOB,
+                status = WalletTransactionStatus.DONE,
+                amount = 0,
+                requestId = requestId,
+                note = "أول خدمة مجانية على المنصة",
+                createdAtMillis = System.currentTimeMillis()
+            )
+        } else {
+            WalletTransaction(
+                id = UUID.randomUUID().toString(),
+                craftsmanId = session.userId,
+                kind = WalletTransactionKind.COMMISSION,
+                status = WalletTransactionStatus.DONE,
+                amount = WalletPolicy.commissionFor(acceptedPrice),
+                requestId = requestId,
+                note = "عمولة المنصة 15% على خدمة $acceptedPrice د.م",
+                createdAtMillis = System.currentTimeMillis()
+            )
+        }
+        recordWalletTransaction(tx)
+        walletRepo?.pushTransaction(tx)
+    }
+
+    /**
+     * Reverses the commission (or the free-job line) when a job is cancelled after
+     * "أنا في الطريق" already charged it. Runs against the craftsman's own ledger;
+     * the Supabase trigger refund_wallet_on_cancel covers the client-side cancel.
+     */
+    suspend fun refundCommissionOnCancel(requestId: String) {
+        loadWallet()
+        val current = _walletTransactions.value
+        val charge = current.firstOrNull {
+            it.requestId == requestId &&
+                it.status == WalletTransactionStatus.DONE &&
+                (it.kind == WalletTransactionKind.COMMISSION || it.kind == WalletTransactionKind.FREE_JOB)
+        } ?: return
+        val alreadyRefunded = current.any {
+            it.requestId == requestId && it.kind == WalletTransactionKind.REFUND
+        }
+        if (alreadyRefunded) return
+        val refund = WalletTransaction(
+            id = UUID.randomUUID().toString(),
+            craftsmanId = charge.craftsmanId,
+            kind = WalletTransactionKind.REFUND,
+            status = WalletTransactionStatus.DONE,
+            amount = charge.amount,
+            requestId = requestId,
+            note = if (charge.kind == WalletTransactionKind.FREE_JOB) {
+                "استرجاع الخدمة المجانية بعد إلغاء الطلب"
+            } else {
+                "استرجاع عمولة ${charge.amount} د.م بعد إلغاء الطلب"
+            },
+            createdAtMillis = System.currentTimeMillis()
+        )
+        recordWalletTransaction(refund)
+        if (walletRepo?.currentUidOrNull() == refund.craftsmanId) {
+            walletRepo.pushTransaction(refund)
+        }
+    }
+
+    private suspend fun recordWalletTransaction(tx: WalletTransaction) {
+        val updated = listOf(tx) + _walletTransactions.value.filterNot { it.id == tx.id }
+        _walletTransactions.value = updated
+        val others = WalletTransaction.decodeList(prefs.walletLedgerFlow.first())
+            .filter { it.craftsmanId != tx.craftsmanId }
+        persistWallet(updated + others)
+    }
+
+    private suspend fun persistWallet(items: List<WalletTransaction>) {
+        prefs.saveWalletLedger(WalletTransaction.encodeList(items))
+    }
+
+    private fun mergeWallet(
+        local: List<WalletTransaction>,
+        remote: List<WalletTransaction>
+    ): List<WalletTransaction> {
+        val byId = LinkedHashMap<String, WalletTransaction>()
+        remote.forEach { byId[it.id] = it }
+        local.forEach { existing ->
+            val cloud = byId[existing.id]
+            byId[existing.id] = when {
+                cloud == null -> existing
+                existing.status == WalletTransactionStatus.PENDING &&
+                    cloud.status == WalletTransactionStatus.DONE -> existing.copy(status = WalletTransactionStatus.DONE)
+                else -> cloud
+            }
+        }
+        return byId.values.toList()
+    }
+
     suspend fun advanceJobStatus(requestId: String, nextStatus: RequestStatus) {
         val req = dao.getRequestById(requestId) ?: return
         val session = prefs.userSessionFlow.first()
@@ -1393,11 +1599,17 @@ class HirafiRepository(
                     ?: IllegalStateException("تعذر تحديث حالة الطلب في Supabase")
             }
         }
+        if (nextStatus == RequestStatus.EN_ROUTE && session.role == UserRole.CRAFTSMAN) {
+            runCatching { chargeCraftsmanCommission(requestId, req.proposedPrice) }
+                .onFailure { Log.w("HirafiRepository", "wallet commission failed", it) }
+        }
     }
 
     suspend fun cancelRequest(requestId: String) {
         val session = prefs.userSessionFlow.first()
         advanceJobStatus(requestId, RequestStatus.CANCELLED)
+        runCatching { refundCommissionOnCancel(requestId) }
+            .onFailure { Log.w("HirafiRepository", "wallet refund failed", it) }
         val actorLabel = session.fullName.trim().ifBlank {
             if (session.role == UserRole.CRAFTSMAN) "الحرفي" else "الزبون"
         }

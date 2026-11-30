@@ -133,6 +133,7 @@ import com.example.ui.theme.WepeEmeraldDark
 import com.example.ui.theme.WepeEmeraldSoft
 import com.example.ui.theme.WepeHairline
 import com.example.ui.theme.WepeSoftCard
+import com.example.ui.viewmodel.AcceptGateDialog
 import com.example.ui.viewmodel.HirafiViewModel
 import com.example.ui.viewmodel.RealtimeBiddingViewModel
 
@@ -141,7 +142,8 @@ fun CraftsmanDashboardScreen(
     viewModel: HirafiViewModel,
     biddingViewModel: RealtimeBiddingViewModel,
     onOpenDrawer: () -> Unit,
-    onOpenChat: (String) -> Unit
+    onOpenChat: (String) -> Unit,
+    onNavigateToWallet: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val s = hirafiStrings()
@@ -163,6 +165,30 @@ fun CraftsmanDashboardScreen(
     var selectedMapRequest by remember { mutableStateOf<ServiceRequest?>(null) }
     var customBidTarget by remember { mutableStateOf<ServiceRequest?>(null) }
     var selectedRequestFilter by rememberSaveable { mutableStateOf(CraftsmanRequestFilter.ALL) }
+    val walletSummary by viewModel.walletSummary.collectAsStateWithLifecycle()
+    val acceptGateDialog by viewModel.acceptGateDialog.collectAsStateWithLifecycle()
+    val realtimeAcceptGate by biddingViewModel.acceptGate.collectAsStateWithLifecycle()
+
+    WalletAcceptGateDialog(
+        dialog = acceptGateDialog,
+        onProceed = viewModel::proceedAcceptAfterGate,
+        onOpenWallet = {
+            viewModel.dismissAcceptGate()
+            onNavigateToWallet()
+        },
+        onDismiss = viewModel::dismissAcceptGate
+    )
+    WalletAcceptGateDialog(
+        dialog = realtimeAcceptGate?.let {
+            AcceptGateDialog(gate = it.gate, requestId = it.requestId)
+        },
+        onProceed = biddingViewModel::proceedAcceptAfterGate,
+        onOpenWallet = {
+            biddingViewModel.dismissAcceptGate()
+            onNavigateToWallet()
+        },
+        onDismiss = biddingViewModel::dismissAcceptGate
+    )
 
     val craftsmanLocationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -314,6 +340,8 @@ fun CraftsmanDashboardScreen(
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        CraftsmanBalanceChip(summary = walletSummary, onClick = onNavigateToWallet)
+                        Spacer(Modifier.width(8.dp))
                         IconButton(
                             onClick = {
                                 viewModel.refreshCraftsmanRequests()

@@ -18,6 +18,13 @@ import com.example.data.model.HirafiQuickScenarios
 import com.example.data.model.IdentityVerificationStatus
 import com.example.data.model.IdentityVerificationValidator
 import com.example.data.model.JobHandshakeSecurity
+import com.example.data.model.TopupMethod
+import com.example.data.model.WalletAcceptGate
+import com.example.data.model.WalletPolicy
+import com.example.data.model.WalletSummary
+import com.example.data.model.WalletTransaction
+import com.example.data.model.WalletTransactionKind
+import com.example.data.model.WalletTransactionStatus
 import com.example.data.model.JobPriceProposal
 import com.example.data.model.LoginValidator
 import com.example.data.model.MoroccanLocations
@@ -872,5 +879,123 @@ class ExampleUnitTest {
 
     assertEquals(listOf("r3"), AdminDashboardAnalytics.filterRequests(requests, RequestStatus.EN_ROUTE, "كمال").map { it.id })
     assertTrue(AdminDashboardAnalytics.filterRequests(requests, null, "غير موجود").isEmpty())
+  }
+}
+
+class WalletPolicyTest {
+
+  @Test
+  fun `commission is 15 percent of the accepted price`() {
+    assertEquals(105, WalletPolicy.commissionFor(700))
+    assertEquals(18, WalletPolicy.commissionFor(120))
+    assertEquals(45, WalletPolicy.commissionFor(300))
+    assertEquals(0, WalletPolicy.commissionFor(0))
+  }
+
+  @Test
+  fun `topup presets are the three allowed amounts`() {
+    assertEquals(listOf(300, 500, 1000), WalletPolicy.TOPUP_PRESETS)
+    assertEquals(50, WalletPolicy.MIN_BALANCE)
+  }
+
+  @Test
+  fun `brand new craftsman gets a free first job`() {
+    val summary = WalletSummary.from(emptyList(), freeJobUsed = false)
+    assertEquals(WalletAcceptGate.FirstJobFree, summary.gate())
+    assertTrue(summary.canAccept)
+  }
+
+  @Test
+  fun `after the free job a low balance blocks acceptance`() {
+    val summary = WalletSummary.from(
+      listOf(
+        WalletTransaction("f1", "u1", WalletTransactionKind.FREE_JOB, WalletTransactionStatus.DONE, 0, "r1", null, "", 1_000L)
+      ),
+      freeJobUsed = false
+    )
+    assertEquals(WalletAcceptGate.NeedsTopup(0), summary.gate())
+    assertFalse(summary.canAccept)
+  }
+
+  @Test
+  fun `balance over the minimum allows acceptance`() {
+    val summary = WalletSummary.from(
+      listOf(
+        WalletTransaction("t1", "u1", WalletTransactionKind.TOPUP, WalletTransactionStatus.DONE, 500, null, null, "", 1_000L),
+        WalletTransaction("c1", "u1", WalletTransactionKind.COMMISSION, WalletTransactionStatus.DONE, 105, "r1", null, "", 2_000L)
+      ),
+      freeJobUsed = true
+    )
+    assertEquals(395, summary.balance)
+    assertEquals(WalletAcceptGate.Allowed, summary.gate())
+  }
+
+  @Test
+  fun `pending topups never count in the spendable balance`() {
+    val summary = WalletSummary.from(
+      listOf(
+        WalletTransaction("t1", "u1", WalletTransactionKind.TOPUP, WalletTransactionStatus.PENDING, 300, null, TopupMethod.CASH_PLUS, "", 1_000L)
+      ),
+      freeJobUsed = true
+    )
+    assertEquals(0, summary.balance)
+    assertEquals(300, summary.pendingTopup)
+    assertTrue(summary.gate() is WalletAcceptGate.NeedsTopup)
+  }
+
+  @Test
+  fun `wallet ledger encoding round-trips`() {
+    val items = listOf(
+      WalletTransaction("a", "u1", WalletTransactionKind.TOPUP, WalletTransactionStatus.DONE, 300, null, TopupMethod.CMI_CARD, "شحن|رصيد", 42L),
+      WalletTransaction("b", "u1", WalletTransactionKind.COMMISSION, WalletTransactionStatus.DONE, 45, "r1", null, "", 43L)
+    )
+    val decoded = WalletTransaction.decodeList(WalletTransaction.encodeList(items))
+    assertEquals(items, decoded)
+  }
+
+  @Test
+  fun `cancelling a charged job refunds the commission`() {
+    val now = 10_000_000L
+    val summary = WalletSummary.from(
+      listOf(
+        WalletTransaction("t1", "u1", WalletTransactionKind.TOPUP, WalletTransactionStatus.DONE, 500, null, null, "", now - 5_000L),
+        WalletTransaction("c1", "u1", WalletTransactionKind.COMMISSION, WalletTransactionStatus.DONE, 105, "r1", null, "", now - 4_000L),
+        WalletTransaction("x1", "u1", WalletTransactionKind.REFUND, WalletTransactionStatus.DONE, 105, "r1", null, "", now - 1_000L)
+      ),
+      freeJobUsed = true,
+      nowMillis = now
+    )
+    assertEquals(500, summary.balance)
+    assertEquals(WalletAcceptGate.Allowed, summary.gate())
+    assertEquals(0, summary.weekJobs)
+    assertEquals(0, summary.weekCommission)
+  }
+
+  @Test
+  fun `cancelling the free first job gives the free job back`() {
+    val summary = WalletSummary.from(
+      listOf(
+        WalletTransaction("f1", "u1", WalletTransactionKind.FREE_JOB, WalletTransactionStatus.DONE, 0, "r1", null, "", 1_000L),
+        WalletTransaction("x1", "u1", WalletTransactionKind.REFUND, WalletTransactionStatus.DONE, 0, "r1", null, "", 2_000L)
+      ),
+      freeJobUsed = true
+    )
+    assertFalse(summary.freeJobUsed)
+    assertEquals(WalletAcceptGate.FirstJobFree, summary.gate())
+    assertTrue(summary.canAccept)
+  }
+
+  @Test
+  fun `a refund without a matching charge does not corrupt the ledger`() {
+    val summary = WalletSummary.from(
+      listOf(
+        WalletTransaction("x1", "u1", WalletTransactionKind.REFUND, WalletTransactionStatus.DONE, 105, "r9", null, "", 1_000L)
+      ),
+      freeJobUsed = false
+    )
+    // No back-charge, no free job: the stray refund never credits the wallet.
+    assertEquals(0, summary.balance)
+    assertEquals(WalletAcceptGate.FirstJobFree, summary.gate())
+    assertTrue(summary.canAccept)
   }
 }

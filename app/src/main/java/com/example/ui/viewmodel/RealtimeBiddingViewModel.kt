@@ -14,6 +14,7 @@ import com.example.data.model.ServiceOffer
 import com.example.data.model.ServiceRequest
 import com.example.data.model.UserRole
 import com.example.data.model.UserSession
+import com.example.data.model.WalletAcceptGate
 import com.example.data.repository.HirafiRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -78,6 +79,9 @@ class RealtimeBiddingViewModel(
 
     private val _statusEvent = MutableStateFlow<String?>(null)
     val statusEvent: StateFlow<String?> = _statusEvent.asStateFlow()
+
+    private val _acceptGate = MutableStateFlow<RealtimeAcceptGate?>(null)
+    val acceptGate: StateFlow<RealtimeAcceptGate?> = _acceptGate.asStateFlow()
 
     private var realtimePollingJob: Job? = null
     private var cloudOffersJob: Job? = null
@@ -273,12 +277,39 @@ class RealtimeBiddingViewModel(
     fun acceptAtClientPrice() {
         val activeState = uiState.value as? BiddingUiState.Active ?: return
         viewModelScope.launch {
+            val gate = runCatching { repository.craftsmanAcceptGate() }.getOrElse { WalletAcceptGate.Allowed }
+            if (gate != WalletAcceptGate.Allowed) {
+                _acceptGate.value = RealtimeAcceptGate(gate, activeState.request.id, null)
+                return@launch
+            }
+            acceptAtClientPriceNow(activeState.request.id, activeState.request.proposedPrice)
+        }
+    }
+
+    fun proceedAcceptAfterGate() {
+        val pending = _acceptGate.value ?: return
+        _acceptGate.value = null
+        val offer = pending.offer
+        if (offer == null) {
+            val activeState = uiState.value as? BiddingUiState.Active ?: return
+            acceptAtClientPriceNow(activeState.request.id, activeState.request.proposedPrice)
+        } else {
+            acceptOffer(offer)
+        }
+    }
+
+    fun dismissAcceptGate() {
+        _acceptGate.value = null
+    }
+
+    private fun acceptAtClientPriceNow(requestId: String, price: Int) {
+        viewModelScope.launch {
             _bidDraft.update { it.copy(isSubmitting = true) }
             runCatching {
-                repository.craftsmanDirectAcceptRequest(activeState.request.id)
+                repository.craftsmanDirectAcceptRequest(requestId)
             }.onSuccess {
                 _bidDraft.update { it.copy(isSubmitting = false) }
-                _statusEvent.value = "تم قبول الطلب بسعر ${activeState.request.proposedPrice} د.م!"
+                _statusEvent.value = "تم قبول الطلب بسعر $price د.م!"
             }.onFailure { err ->
                 _bidDraft.update { it.copy(isSubmitting = false) }
                 _statusEvent.value = err.message ?: "تعذر قبول الطلب"
@@ -323,6 +354,11 @@ class RealtimeBiddingViewModel(
 
     fun acceptCounterOfferAsCraftsman(offer: ServiceOffer) {
         viewModelScope.launch {
+            val gate = runCatching { repository.craftsmanAcceptGate() }.getOrElse { WalletAcceptGate.Allowed }
+            if (gate != WalletAcceptGate.Allowed) {
+                _acceptGate.value = RealtimeAcceptGate(gate, offer.requestId, offer)
+                return@launch
+            }
             _bidDraft.update { it.copy(isSubmitting = true) }
             runCatching {
                 repository.acceptOffer(offer)
@@ -452,3 +488,9 @@ class RealtimeBiddingViewModel(
             }
     }
 }
+
+data class RealtimeAcceptGate(
+    val gate: WalletAcceptGate,
+    val requestId: String,
+    val offer: ServiceOffer? = null
+)

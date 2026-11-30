@@ -258,3 +258,23 @@ data class SupabaseReviewDto(
     val comment: String = "",
     @param:Json(name = "created_at") val createdAt: String? = null
 )
+
+// ---- Craftsman Commission Wallet ----
+
+@JsonClass(generateAdapter = true)
+data class SupabaseWalletTransactionDto(
+    val id: String,
+    @param:Json(name = "craftsman_id") val craftsmanId: String,
+    val kind: String,
+    val status: String = "done",
+    val amount: Int,
+    @param:Json(name = "request_id") val requestId: String? = null,
+    val method: String? = null,
+    val note: String = "",
+    @param:Json(name = "created_at") val createdAt: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class SupabaseWalletTransactionPatchDto(
+    val status: String
+)

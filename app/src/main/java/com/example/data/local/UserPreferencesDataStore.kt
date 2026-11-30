@@ -53,6 +53,15 @@ class UserPreferencesDataStore(private val context: Context) {
         val SUPABASE_EXPIRES_AT = longPreferencesKey("supabase_expires_at")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
+        val WALLET_LEDGER = stringPreferencesKey("craftsman_wallet_ledger")
+    }
+
+    val walletLedgerFlow: Flow<String?> = context.dataStore.data.map { prefs ->
+        prefs[Keys.WALLET_LEDGER]
+    }
+
+    suspend fun saveWalletLedger(encoded: String) {
+        context.dataStore.edit { it[Keys.WALLET_LEDGER] = encoded }
     }
 
     val soundEnabledFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->

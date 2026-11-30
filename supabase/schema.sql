@@ -679,3 +679,228 @@ create policy "Hirafi KYC owner or admin delete"
 
 -- Reload PostgREST schema cache immediately so /rest/v1/* endpoints stop returning 404
 NOTIFY pgrst, 'reload schema';
+
+-- ============================================================================
+-- Craftsman Commission Wallet (محفظة العمولات)
+-- The craftsman keeps the money; only the 15% commission of each job is
+-- deducted when the craftsman taps "أنا في الطريق" (EN_ROUTE).
+-- The very first job on the platform is free (free_job row, amount 0).
+-- Run this block once in Supabase Dashboard -> SQL Editor.
+-- ============================================================================
+
+alter table public.profiles
+  add column if not exists free_job_used boolean not null default false;
+
+create table if not exists public.wallet_transactions (
+  id uuid primary key default gen_random_uuid(),
+  craftsman_id uuid not null references public.profiles(id) on delete cascade,
+  kind text not null check (kind in ('topup', 'commission', 'free_job', 'refund')),
+  status text not null default 'done' check (status in ('pending', 'done')),
+  amount integer not null default 0 check (amount >= 0),
+  request_id text,
+  method text check (method in ('cash_plus', 'cmi_card', 'bank_app', 'admin')),
+  note text not null default '',
+  created_at timestamptz not null default now(),
+  confirmed_at timestamptz
+);
+
+-- Tables created by an earlier run keep the old check; widen it in place.
+alter table public.wallet_transactions drop constraint if exists wallet_transactions_kind_check;
+alter table public.wallet_transactions add constraint wallet_transactions_kind_check
+  check (kind in ('topup', 'commission', 'free_job', 'refund'));
+
+create index if not exists idx_wallet_tx_craftsman_created
+  on public.wallet_transactions (craftsman_id, created_at desc);
+
+-- One commission (or one free-job line) per request, and one free job per craftsman.
+create unique index if not exists uq_wallet_tx_request_commission
+  on public.wallet_transactions (request_id)
+  where kind = 'commission';
+
+create unique index if not exists uq_wallet_tx_request_free
+  on public.wallet_transactions (request_id)
+  where kind = 'free_job';
+
+create unique index if not exists uq_wallet_tx_single_free
+  on public.wallet_transactions (craftsman_id)
+  where kind = 'free_job';
+
+-- A cancelled job is refunded at most once.
+create unique index if not exists uq_wallet_tx_request_refund
+  on public.wallet_transactions (request_id)
+  where kind = 'refund';
+
+alter table public.wallet_transactions enable row level security;
+
+drop policy if exists "Wallet owner reads own transactions" on public.wallet_transactions;
+create policy "Wallet owner reads own transactions"
+  on public.wallet_transactions for select
+  to authenticated
+  using (auth.uid() = craftsman_id or public.is_admin());
+
+drop policy if exists "Wallet owner requests topup" on public.wallet_transactions;
+create policy "Wallet owner requests topup"
+  on public.wallet_transactions for insert
+  to authenticated
+  with check (
+    auth.uid() = craftsman_id
+    and kind = 'topup'
+    and status = 'pending'
+  );
+
+drop policy if exists "Wallet owner records commission" on public.wallet_transactions;
+create policy "Wallet owner records commission"
+  on public.wallet_transactions for insert
+  to authenticated
+  with check (
+    auth.uid() = craftsman_id
+    and kind in ('commission', 'free_job', 'refund')
+    and status = 'done'
+  );
+
+drop policy if exists "Admins manage wallet transactions" on public.wallet_transactions;
+create policy "Admins manage wallet transactions"
+  on public.wallet_transactions for all
+  to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+-- Confirm a top-up (admin only). Kept as an RPC so the app never sends raw updates.
+create or replace function public.confirm_wallet_topup(p_transaction_id uuid)
+returns public.wallet_transactions
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  tx public.wallet_transactions;
+begin
+  if not public.is_admin() then
+    raise exception 'Only admins can confirm wallet top-ups';
+  end if;
+  update public.wallet_transactions
+     set status = 'done', confirmed_at = now()
+   where id = p_transaction_id and kind = 'topup' and status = 'pending'
+   returning * into tx;
+  if tx.id is null then
+    raise exception 'Pending top-up not found';
+  end if;
+  return tx;
+end;
+$$;
+
+-- Server-side safety net: if the request reaches EN_ROUTE without the app
+-- recording the commission, record it here (idempotent thanks to the unique indexes).
+create or replace function public.charge_wallet_on_en_route()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  craftsman uuid;
+  price integer;
+  used_free boolean;
+begin
+  if new.status <> 'en_route' or old.status = 'en_route' then
+    return new;
+  end if;
+  craftsman := new.assigned_craftsman_id;
+  price := coalesce(new.proposed_price, 0);
+  if craftsman is null then
+    return new;
+  end if;
+  select free_job_used into used_free from public.profiles where id = craftsman;
+  if coalesce(used_free, false) = false then
+    insert into public.wallet_transactions (craftsman_id, kind, status, amount, request_id, note)
+    values (craftsman, 'free_job', 'done', 0, new.id, 'أول خدمة مجانية على المنصة')
+    on conflict do nothing;
+    update public.profiles set free_job_used = true where id = craftsman;
+  else
+    insert into public.wallet_transactions (craftsman_id, kind, status, amount, request_id, note)
+    values (craftsman, 'commission', 'done', round(price * 0.15), new.id, 'عمولة المنصة 15%')
+    on conflict do nothing;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_wallet_charge_on_en_route on public.service_requests;
+create trigger trg_wallet_charge_on_en_route
+  after update of status on public.service_requests
+  for each row execute function public.charge_wallet_on_en_route();
+
+-- Cancelling a job after the charge reverses it: the craftsman gets the
+-- commission back and, if it was the free first job, the free job returns.
+create or replace function public.refund_wallet_on_cancel()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  charge public.wallet_transactions;
+begin
+  if new.status <> 'cancelled' or old.status = 'cancelled' then
+    return new;
+  end if;
+  select * into charge
+    from public.wallet_transactions
+   where request_id = new.id
+     and kind in ('commission', 'free_job')
+     and status = 'done'
+   limit 1;
+  if charge.id is null then
+    return new;
+  end if;
+  insert into public.wallet_transactions (craftsman_id, kind, status, amount, request_id, note)
+  values (
+    charge.craftsman_id,
+    'refund',
+    'done',
+    charge.amount,
+    new.id,
+    case charge.kind
+      when 'free_job' then 'استرجاع الخدمة المجانية بعد إلغاء الطلب'
+      else 'استرجاع عمولة ' || charge.amount || ' د.م بعد إلغاء الطلب'
+    end
+  )
+  on conflict do nothing;
+  if charge.kind = 'free_job'
+     and not exists (
+       select 1 from public.wallet_transactions
+        where craftsman_id = charge.craftsman_id and kind = 'free_job' and request_id <> new.id
+     ) then
+    update public.profiles set free_job_used = false where id = charge.craftsman_id;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_wallet_refund_on_cancel on public.service_requests;
+create trigger trg_wallet_refund_on_cancel
+  after update of status on public.service_requests
+  for each row execute function public.refund_wallet_on_cancel();
+
+-- Live balance per craftsman (read-only view for the app).
+create or replace view public.craftsman_wallet_balances as
+select
+  p.id as craftsman_id,
+  coalesce(sum(case when t.status = 'done' then
+    case t.kind
+      when 'topup' then t.amount
+      when 'refund' then t.amount
+      when 'commission' then -t.amount
+      else 0
+    end
+  else 0 end), 0) as balance,
+  p.free_job_used
+from public.profiles p
+left join public.wallet_transactions t on t.craftsman_id = p.id
+where p.role = 'craftsman'
+group by p.id, p.free_job_used;
+
+grant select on public.craftsman_wallet_balances to authenticated;
+grant execute on function public.confirm_wallet_topup(uuid) to authenticated;
+
+NOTIFY pgrst, 'reload schema';

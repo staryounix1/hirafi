@@ -34,6 +34,10 @@ import com.example.data.model.ServiceRequest
 import com.example.data.model.UserRole
 import com.example.data.model.UserSession
 import com.example.data.model.VerificationSubmission
+import com.example.data.model.TopupMethod
+import com.example.data.model.WalletAcceptGate
+import com.example.data.model.WalletSummary
+import com.example.data.model.WalletTransaction
 import com.example.data.remote.GoogleIdTokenFallbackToBrowserException
 import com.example.data.remote.MapRoutingService
 import com.example.data.remote.SupabaseAuthState
@@ -85,6 +89,11 @@ data class AuthUiState(
     val isLoading: Boolean = false,
     val message: String? = null,
     val isError: Boolean = false
+)
+
+data class AcceptGateDialog(
+    val gate: WalletAcceptGate,
+    val requestId: String
 )
 
 private data class CraftsmanFilterParams(
@@ -241,6 +250,17 @@ class HirafiViewModel(
 
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
+
+    private val _walletSummary = MutableStateFlow(WalletSummary())
+    val walletSummary: StateFlow<WalletSummary> = _walletSummary.asStateFlow()
+
+    val walletTransactions: StateFlow<List<WalletTransaction>> = repository.walletTransactions
+
+    private val _acceptGateDialog = MutableStateFlow<AcceptGateDialog?>(null)
+    val acceptGateDialog: StateFlow<AcceptGateDialog?> = _acceptGateDialog.asStateFlow()
+
+    private val _pendingWalletTopups = MutableStateFlow<List<WalletTransaction>>(emptyList())
+    val pendingWalletTopups: StateFlow<List<WalletTransaction>> = _pendingWalletTopups.asStateFlow()
 
     private val _pendingReviewRequest = MutableStateFlow<ServiceRequest?>(null)
     val pendingReviewRequest: StateFlow<ServiceRequest?> = _pendingReviewRequest.asStateFlow()
@@ -1274,11 +1294,41 @@ class HirafiViewModel(
         }
     }
 
+    fun refreshWallet(force: Boolean = true) {
+        viewModelScope.launch {
+            runCatching { repository.walletSummary(forceRefresh = force) }
+                .onSuccess { _walletSummary.value = it }
+        }
+    }
+
+    fun dismissAcceptGate() {
+        _acceptGateDialog.value = null
+    }
+
+    fun proceedAcceptAfterGate() {
+        val pending = _acceptGateDialog.value ?: return
+        _acceptGateDialog.value = null
+        performCraftsmanAccept(pending.requestId)
+    }
+
     fun craftsmanAcceptAtClientPrice(requestId: String) {
         if (userSession.value.isSuspended) {
             showMessage("تم تعليق حسابك مؤقتاً من طرف الإدارة")
             return
         }
+        viewModelScope.launch {
+            val gate = runCatching { repository.craftsmanAcceptGate() }
+                .getOrElse { WalletAcceptGate.Allowed }
+            val summary = runCatching { repository.walletSummary() }.getOrNull()
+            if (summary != null) _walletSummary.value = summary
+            when (gate) {
+                WalletAcceptGate.Allowed -> performCraftsmanAccept(requestId)
+                else -> _acceptGateDialog.value = AcceptGateDialog(gate = gate, requestId = requestId)
+            }
+        }
+    }
+
+    private fun performCraftsmanAccept(requestId: String) {
         viewModelScope.launch {
             runCatching {
                 repository.craftsmanDirectAcceptRequest(requestId)
@@ -2112,6 +2162,36 @@ class HirafiViewModel(
             repository.logoutAccount()
             _authUiState.value = AuthUiState()
             showMessage("تم تسجيل الخروج من الحساب بنجاح")
+        }
+    }
+
+    fun requestWalletTopup(amount: Int, method: TopupMethod) {
+        viewModelScope.launch {
+            runCatching { repository.requestWalletTopup(amount, method) }
+                .onSuccess {
+                    refreshWallet()
+                    showMessage("تم تسجيل طلب شحن $amount د.م — سيُضاف الرصيد بعد تأكيد الدفع")
+                }
+                .onFailure { err -> showMessage(err.message ?: "تعذر تسجيل طلب الشحن") }
+        }
+    }
+
+    fun refreshPendingWalletTopups() {
+        viewModelScope.launch {
+            runCatching { repository.refreshPendingWalletTopups() }
+                .onSuccess { _pendingWalletTopups.value = it }
+        }
+    }
+
+    fun confirmWalletTopup(transactionId: String) {
+        viewModelScope.launch {
+            runCatching { repository.confirmWalletTopup(transactionId) }
+                .onSuccess {
+                    refreshWallet()
+                    refreshPendingWalletTopups()
+                    showMessage("تم تأكيد الشحن وإضافته إلى رصيد الحرفي")
+                }
+                .onFailure { err -> showMessage(err.message ?: "تعذر تأكيد الشحن") }
         }
     }
 
