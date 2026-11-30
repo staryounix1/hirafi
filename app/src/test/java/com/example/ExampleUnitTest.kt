@@ -19,6 +19,7 @@ import com.example.data.model.IdentityVerificationStatus
 import com.example.data.model.IdentityVerificationValidator
 import com.example.data.model.JobHandshakeSecurity
 import com.example.data.model.TopupMethod
+import com.example.data.model.TopupReceipt
 import com.example.data.model.WalletAcceptGate
 import com.example.data.model.WalletPolicy
 import com.example.data.model.WalletSummary
@@ -986,8 +987,7 @@ class WalletPolicyTest {
   }
 
   @Test
-  fun `a refund without a matching charge does not corrupt the ledger`() {
-    val summary = WalletSummary.from(
+  fun `a refund without a matching charge does not corrupt the ledger`() {    val summary = WalletSummary.from(
       listOf(
         WalletTransaction("x1", "u1", WalletTransactionKind.REFUND, WalletTransactionStatus.DONE, 105, "r9", null, "", 1_000L)
       ),
@@ -997,5 +997,25 @@ class WalletPolicyTest {
     assertEquals(0, summary.balance)
     assertEquals(WalletAcceptGate.FirstJobFree, summary.gate())
     assertTrue(summary.canAccept)
+  }
+
+  @Test
+  fun `top up receipt exposes a short reference, balance after and work ceiling`() {
+    val tx = WalletTransaction(
+      id = "9d1f2c84-1111-4a2b-9c33-2b8f7a894210",
+      craftsmanId = "u1",
+      kind = WalletTransactionKind.TOPUP,
+      status = WalletTransactionStatus.PENDING,
+      amount = 200,
+      method = TopupMethod.CMI_CARD,
+      createdAtMillis = 2_000L
+    )
+    val receipt = TopupReceipt(transaction = tx, balanceBefore = 120)
+
+    assertEquals("TXN-894210", receipt.reference)
+    assertEquals(320, receipt.balanceAfter)
+    assertEquals(2133, receipt.workCeiling)
+    assertEquals("بطاقة بنكية (CMI / VISA)", receipt.methodLabel)
+    assertFalse(receipt.isConfirmed)
   }
 }

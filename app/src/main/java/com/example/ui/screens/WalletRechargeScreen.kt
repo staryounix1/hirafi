@@ -120,7 +120,8 @@ private val rechargeMethods = listOf(
 @Composable
 fun WalletRechargeScreen(
     viewModel: HirafiViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onTopupRegistered: () -> Unit = {}
 ) {
     val summary by viewModel.walletSummary.collectAsStateWithLifecycle()
     var presetAmount by remember { mutableIntStateOf(500) }
@@ -201,8 +202,9 @@ fun WalletRechargeScreen(
                         .clip(RoundedCornerShape(18.dp))
                         .background(if (canSubmit) WepeEmerald else RechargeHairline)
                         .clickable(enabled = canSubmit) {
-                            viewModel.requestWalletTopup(amount, selectedMethod)
-                            onBack()
+                            viewModel.requestWalletTopup(amount, selectedMethod) {
+                                onTopupRegistered()
+                            }
                         }
                         .padding(vertical = 16.dp),
                     horizontalArrangement = Arrangement.Center,

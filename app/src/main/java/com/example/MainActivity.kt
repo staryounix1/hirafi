@@ -451,7 +451,36 @@ fun HirafiAppRoot(
                                 if (session.role == UserRole.CRAFTSMAN) {
                                     com.example.ui.screens.WalletRechargeScreen(
                                         viewModel = viewModel,
-                                        onBack = { navController.popBackStack() }
+                                        onBack = { navController.popBackStack() },
+                                        onTopupRegistered = {
+                                            navController.navigate("wallet/topup-receipt") {
+                                                popUpTo("wallet/recharge") { inclusive = true }
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+
+                            composable("wallet/topup-receipt") {
+                                val receipt by viewModel.topupReceipt.collectAsStateWithLifecycle()
+                                val current = receipt
+                                if (current == null) {
+                                    LaunchedEffect(Unit) { navController.popBackStack() }
+                                } else if (session.role == UserRole.CRAFTSMAN) {
+                                    com.example.ui.screens.WalletTopUpSuccessScreen(
+                                        receipt = current,
+                                        onBack = {
+                                            viewModel.clearTopupReceipt()
+                                            navController.popBackStack()
+                                        },
+                                        onStartReceiving = {
+                                            viewModel.clearTopupReceipt()
+                                            navController.popBackStack("home", inclusive = false)
+                                        },
+                                        onOpenTransactions = {
+                                            viewModel.clearTopupReceipt()
+                                            navController.popBackStack("wallet", inclusive = false)
+                                        }
                                     )
                                 }
                             }

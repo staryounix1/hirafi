@@ -35,6 +35,7 @@ import com.example.data.model.UserRole
 import com.example.data.model.UserSession
 import com.example.data.model.VerificationSubmission
 import com.example.data.model.TopupMethod
+import com.example.data.model.TopupReceipt
 import com.example.data.model.WalletAcceptGate
 import com.example.data.model.WalletSummary
 import com.example.data.model.WalletTransaction
@@ -261,6 +262,9 @@ class HirafiViewModel(
 
     private val _pendingWalletTopups = MutableStateFlow<List<WalletTransaction>>(emptyList())
     val pendingWalletTopups: StateFlow<List<WalletTransaction>> = _pendingWalletTopups.asStateFlow()
+
+    private val _topupReceipt = MutableStateFlow<TopupReceipt?>(null)
+    val topupReceipt: StateFlow<TopupReceipt?> = _topupReceipt.asStateFlow()
 
     private val _pendingReviewRequest = MutableStateFlow<ServiceRequest?>(null)
     val pendingReviewRequest: StateFlow<ServiceRequest?> = _pendingReviewRequest.asStateFlow()
@@ -2165,15 +2169,24 @@ class HirafiViewModel(
         }
     }
 
-    fun requestWalletTopup(amount: Int, method: TopupMethod) {
+    fun requestWalletTopup(amount: Int, method: TopupMethod, onRegistered: () -> Unit = {}) {
         viewModelScope.launch {
             runCatching { repository.requestWalletTopup(amount, method) }
-                .onSuccess {
+                .onSuccess { result ->
+                    val balanceBefore = _walletSummary.value.balance
+                    _topupReceipt.value = TopupReceipt(
+                        transaction = result.getOrNull() ?: return@onSuccess,
+                        balanceBefore = balanceBefore
+                    )
                     refreshWallet()
-                    showMessage("تم تسجيل طلب شحن $amount د.م — سيُضاف الرصيد بعد تأكيد الدفع")
+                    onRegistered()
                 }
                 .onFailure { err -> showMessage(err.message ?: "تعذر تسجيل طلب الشحن") }
         }
+    }
+
+    fun clearTopupReceipt() {
+        _topupReceipt.value = null
     }
 
     fun refreshPendingWalletTopups() {

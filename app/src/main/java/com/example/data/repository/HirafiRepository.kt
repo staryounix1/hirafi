@@ -1424,7 +1424,7 @@ class HirafiRepository(
 
     suspend fun craftsmanAcceptGate(): WalletAcceptGate = walletSummary().gate()
 
-    suspend fun requestWalletTopup(amount: Int, method: TopupMethod): Result<Unit> {
+    suspend fun requestWalletTopup(amount: Int, method: TopupMethod): Result<WalletTransaction> {
         if (!WalletPolicy.isValidTopup(amount)) {
             return Result.failure(IllegalArgumentException("مبلغ الشحن غير مسموح به"))
         }
@@ -1441,7 +1441,7 @@ class HirafiRepository(
             createdAtMillis = System.currentTimeMillis()
         )
         recordWalletTransaction(tx)
-        return walletRepo?.pushTransaction(tx) ?: Result.success(Unit)
+        return walletRepo?.pushTransaction(tx)?.map { tx } ?: Result.success(tx)
     }
 
     suspend fun refreshPendingWalletTopups(): List<WalletTransaction> {

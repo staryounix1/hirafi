@@ -205,3 +205,31 @@ data class WalletSummary(
         }
     }
 }
+
+/** Receipt shown right after a top-up request is registered. */
+data class TopupReceipt(
+    val transaction: WalletTransaction,
+    val balanceBefore: Int
+) {
+    val amount: Int get() = transaction.amount
+
+    val isConfirmed: Boolean get() = transaction.status == WalletTransactionStatus.DONE
+
+    /** Short reference the craftsman can quote to support: TXN-894210. */
+    val reference: String
+        get() = "TXN-" + transaction.id.replace("-", "").takeLast(6).uppercase()
+
+    val balanceAfter: Int get() = balanceBefore + amount
+
+    /** How much work the topped-up balance can cover at the commission rate. */
+    val workCeiling: Int get() = (balanceAfter / WalletPolicy.COMMISSION_RATE).toInt()
+
+    val methodLabel: String
+        get() = when (transaction.method) {
+            TopupMethod.CMI_CARD -> "بطاقة بنكية (CMI / VISA)"
+            TopupMethod.BANK_APP -> "تحويل عبر تطبيق البنك"
+            TopupMethod.WAFACASH -> "وفاش كاش (Wafacash)"
+            TopupMethod.ADMIN -> "شحن من الإدارة"
+            TopupMethod.CASH_PLUS, null -> "كاش بلس (Cash Plus)"
+        }
+}
