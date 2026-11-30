@@ -30,8 +30,8 @@ android {
     applicationId = "com.hirafi.app"
     minSdk = 24
     targetSdk = 36
-    versionCode = 9
-    versionName = "1.8"
+    versionCode = 10
+    versionName = "1.9"
 
     // The publishable Supabase key can be overridden at build time.
     buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
