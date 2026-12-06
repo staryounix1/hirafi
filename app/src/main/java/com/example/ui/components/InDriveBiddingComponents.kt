@@ -132,18 +132,22 @@ fun PriceProposalBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             val recPrefix = when (s.language) {
-                AppLanguage.ARABIC -> "الموصى به"
-                AppLanguage.FRENCH -> "Conseillé"
-                AppLanguage.ENGLISH -> "Suggested"
+                AppLanguage.ARABIC -> "النطاق الموصى به:"
+                AppLanguage.FRENCH -> "Plage conseillée :"
+                AppLanguage.ENGLISH -> "Suggested range:"
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = s.clientYourProposedPrice,
+                    text = when (s.language) {
+                        AppLanguage.ARABIC -> "السعر المقترح للخدمة"
+                        AppLanguage.FRENCH -> "Prix proposé"
+                        AppLanguage.ENGLISH -> "Proposed price"
+                    },
                     fontSize = 11.sp,
                     color = Color(0xFF667085)
                 )
                 Text(
-                    text = "$recPrefix: $recommendedMin–$recommendedMax ${s.currencyDh}",
+                    text = "$recPrefix $recommendedMin - $recommendedMax ${s.currencyDh}",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = ObsidianBlack,
@@ -161,46 +165,12 @@ fun PriceProposalBar(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(4.dp)
                 ) {
-                    // RTL: plus on the right, minus on the left (as in the design)
+                    // RTL order: minus on the right, price in the middle, plus on the left
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(WepeEmeraldSoft)
-                            .clickable { onAdjust(10) }
-                            .testTag("price_plus_10")
-                    ) {
-                        Icon(
-                            Icons.Rounded.Add,
-                            contentDescription = "+10",
-                            tint = WepeEmeraldDark,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .widthIn(min = 78.dp)
-                            .height(32.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { showCustomDialog = true }
-                            .testTag("price_display_button")
-                    ) {
-                        Text(
-                            text = "$priceDh ${s.currencyDh}",
-                            color = ObsidianBlack,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
                             .background(Color(0xFFF2F4F7))
                             .clickable { onAdjust(-10) }
                             .testTag("price_minus_10")
@@ -212,79 +182,55 @@ fun PriceProposalBar(
                             modifier = Modifier.size(16.dp)
                         )
                     }
+
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .widthIn(min = 86.dp)
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { showCustomDialog = true }
+                            .testTag("price_display_button")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = priceDh.toString(),
+                                color = ObsidianBlack,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                text = s.currencyDh,
+                                color = Color(0xFF667085),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(bottom = 2.dp)
+                            )
+                        }
+                    }
+
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(WepeEmeraldSoft)
+                            .clickable { onAdjust(10) }
+                            .testTag("price_plus_10")
+                    ) {
+                        Icon(
+                            Icons.Rounded.Add,
+                            contentDescription = "+10",
+                            tint = WepeEmeraldDark,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
         }
-
-        Spacer(Modifier.height(10.dp))
-
-        val sliderMin = maxOf(40, recommendedMin - 40).toFloat()
-        val sliderMax = (recommendedMax * 2).coerceAtLeast(320).toFloat()
-        val sliderValue = priceDh.toFloat().coerceIn(sliderMin, sliderMax)
-        Slider(
-            value = sliderValue,
-            onValueChange = { raw ->
-                val snapped = ((raw / 5f).roundToInt() * 5).coerceIn(40, 5000)
-                if (snapped != priceDh) onSetExact(snapped)
-            },
-            valueRange = sliderMin..sliderMax,
-            colors = SliderDefaults.colors(
-                thumbColor = WepeEmerald,
-                activeTrackColor = WepeEmerald,
-                inactiveTrackColor = Color(0xFFE4E7EC)
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("price_proposal_slider")
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val fitLabel = when (s.language) {
-                AppLanguage.ARABIC -> "مناسب جداً"
-                AppLanguage.FRENCH -> "Très adapté"
-                AppLanguage.ENGLISH -> "Great fit"
-            }
-            Text(
-                text = "$recommendedMin ${s.currencyDh}",
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color(0xFF98A2B3),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable { onSetExact(recommendedMin) }
-                    .padding(horizontal = 3.dp, vertical = 2.dp)
-                    .testTag("price_preset_$recommendedMin")
-            )
-            Text(
-                text = "$priceDh ${s.currencyDh} ($fitLabel)",
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = WepeEmerald,
-                maxLines = 1
-            )
-            Text(
-                text = "$recommendedMax ${s.currencyDh}",
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color(0xFF98A2B3),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable { onSetExact(recommendedMax) }
-                    .padding(horizontal = 3.dp, vertical = 2.dp)
-                    .testTag("price_preset_$recommendedMax")
-            )
-        }
-
-        Spacer(Modifier.height(10.dp))
-        AcceptanceRadarGauge(
-            priceDh = priceDh,
-            recommendedMin = recommendedMin,
-            recommendedMax = recommendedMax
-        )
     }
 
     if (showCustomDialog) {

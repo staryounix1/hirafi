@@ -462,10 +462,12 @@ fun ClientHomeScreen(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(
+                        onClick = { showCraftsmenSheet = true },
                         color = Color.White.copy(alpha = 0.96f),
                         shape = RoundedCornerShape(99.dp),
                         border = BorderStroke(1.dp, WepeHairline),
-                        shadowElevation = 6.dp
+                        shadowElevation = 6.dp,
+                        modifier = Modifier.testTag("available_craftsmen_pill")
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -475,9 +477,9 @@ fun ClientHomeScreen(
                             LivePulseDot(color = WepeEmerald, dotSize = 8.dp)
                             Text(
                                 text = when (s.language) {
-                                    AppLanguage.ARABIC -> "${filteredCraftsmen.size} حِرفي متاح الآن بالقرب منك"
-                                    AppLanguage.FRENCH -> "${filteredCraftsmen.size} artisans disponibles près de vous"
-                                    AppLanguage.ENGLISH -> "${filteredCraftsmen.size} pros available near you"
+                                    AppLanguage.ARABIC -> "${filteredCraftsmen.size} حرفي متاح الآن"
+                                    AppLanguage.FRENCH -> "${filteredCraftsmen.size} artisans disponibles"
+                                    AppLanguage.ENGLISH -> "${filteredCraftsmen.size} pros available now"
                                 },
                                 color = Color(0xFF475467),
                                 fontSize = 12.sp,
@@ -676,56 +678,189 @@ fun ClientHomeScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                    // Quick service category capsules
+                                    LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 2.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("client_category_bar")
                                     ) {
-                                        Text(
-                                            text = s.clientWhereNeedCraftsman,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = ObsidianBlack
-                                        )
-                                        Surface(
-                                            color = if (isDetailsExpanded) WepeEmeraldSoft else WepeSoftCard,
-                                            shape = RoundedCornerShape(99.dp),
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(99.dp))
-                                                .clickable { isDetailsExpanded = !isDetailsExpanded }
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        items(HirafiCategories.all, key = { it.id }) { cat ->
+                                            val selected = cat.id == draft.selectedCategoryId
+                                            Surface(
+                                                shape = RoundedCornerShape(16.dp),
+                                                color = if (selected) WepeEmeraldSoft else WepeSoftCard,
+                                                border = BorderStroke(
+                                                    width = if (selected) 2.dp else 1.dp,
+                                                    color = if (selected) WepeEmerald else WepeHairline
+                                                ),
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(16.dp))
+                                                    .clickable { viewModel.selectCategory(cat.id) }
+                                                    .testTag("category_${cat.id}")
                                             ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                                ) {
+                                                    Box(
+                                                        contentAlignment = Alignment.Center,
+                                                        modifier = Modifier
+                                                            .size(26.dp)
+                                                            .clip(RoundedCornerShape(10.dp))
+                                                            .background(cat.accentColor.copy(alpha = 0.16f))
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = cat.icon,
+                                                            contentDescription = cat.localizedName(s),
+                                                            tint = cat.accentColor,
+                                                            modifier = Modifier.size(15.dp)
+                                                        )
+                                                    }
+                                                    Text(
+                                                        text = cat.localizedName(s),
+                                                        color = if (selected) WepeEmeraldDark else Color(0xFF475467),
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 12.sp,
+                                                        maxLines = 1
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    PriceProposalBar(
+                                        priceDh = draft.proposedPrice,
+                                        recommendedMin = selectedCategory.minRecommendedDh,
+                                        recommendedMax = selectedCategory.maxRecommendedDh,
+                                        onAdjust = { viewModel.adjustDraftPrice(it) },
+                                        onSetExact = { viewModel.setDraftPrice(it) }
+                                    )
+
+                                    // Primary full-width CTA
+                                    Surface(
+                                        onClick = { viewModel.submitServiceRequest() },
+                                        enabled = !isSubmittingRequest,
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = Color.Transparent,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(56.dp)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(
+                                                Brush.linearGradient(
+                                                    listOf(Color(0xFF009241), Color(0xFF00B14F))
+                                                )
+                                            )
+                                            .testTag("find_craftsman_button")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxSize(),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (isSubmittingRequest) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(20.dp),
+                                                    color = Color.White,
+                                                    strokeWidth = 2.5.dp
+                                                )
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(
+                                                    text = s.loading,
+                                                    color = Color.White,
+                                                    fontSize = 16.sp,
+                                                    fontWeight = FontWeight.ExtraBold
+                                                )
+                                            } else {
+                                                Icon(
+                                                    Icons.Rounded.Search,
+                                                    contentDescription = null,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                                Spacer(Modifier.width(8.dp))
                                                 Text(
                                                     text = when (s.language) {
-                                                        AppLanguage.ARABIC -> if (isDetailsExpanded) "إخفاء التفاصيل" else "تفاصيل إضافية"
-                                                        AppLanguage.FRENCH -> if (isDetailsExpanded) "Masquer" else "Plus de détails"
-                                                        AppLanguage.ENGLISH -> if (isDetailsExpanded) "Hide details" else "Details"
+                                                        AppLanguage.ARABIC -> "بحث عن معلم • ${draft.proposedPrice} ${s.currencyDh}"
+                                                        AppLanguage.FRENCH -> "Trouver un pro • ${draft.proposedPrice} ${s.currencyDh}"
+                                                        AppLanguage.ENGLISH -> "Find a pro • ${draft.proposedPrice} ${s.currencyDh}"
                                                     },
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = if (isDetailsExpanded) WepeEmeraldDark else Color(0xFF475467)
-                                                )
-                                                Icon(
-                                                    imageVector = if (isDetailsExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                                    contentDescription = null,
-                                                    tint = if (isDetailsExpanded) WepeEmeraldDark else Color(0xFF475467),
-                                                    modifier = Modifier.size(16.dp)
+                                                    color = Color.White,
+                                                    fontSize = 15.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
                                             }
                                         }
                                     }
 
-                                    // Scrollable Body: Stacked Route & Issue Box, Option Cards, Triage, Price Proposal
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(max = maxSheetBodyHeight)
-                                            .verticalScroll(rememberScrollState()),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    // Mini trust bar
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        Icon(
+                                            Icons.Rounded.CheckCircle,
+                                            contentDescription = null,
+                                            tint = WepeEmerald,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = when (s.language) {
+                                                AppLanguage.ARABIC -> "حرفيون معتمدون • وصول فوري • دفع آمن"
+                                                AppLanguage.FRENCH -> "Pros vérifiés • Arrivée rapide • Paiement sécurisé"
+                                                AppLanguage.ENGLISH -> "Verified pros • Fast arrival • Secure payment"
+                                            },
+                                            color = Color(0xFF667085),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1
+                                        )
+                                    }
+
+                                    // Optional details (address, description, photo, urgency, payment)
+                                    TextButton(
+                                        onClick = { isDetailsExpanded = !isDetailsExpanded },
+                                        modifier = Modifier
+                                            .align(Alignment.CenterHorizontally)
+                                            .testTag("toggle_request_details")
+                                    ) {
+                                        Text(
+                                            text = when (s.language) {
+                                                AppLanguage.ARABIC -> if (isDetailsExpanded) "إخفاء التفاصيل" else "تفاصيل إضافية"
+                                                AppLanguage.FRENCH -> if (isDetailsExpanded) "Masquer" else "Plus de détails"
+                                                AppLanguage.ENGLISH -> if (isDetailsExpanded) "Hide details" else "Details"
+                                            },
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF667085)
+                                        )
+                                        Icon(
+                                            imageVector = if (isDetailsExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                            contentDescription = null,
+                                            tint = Color(0xFF667085),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+
+                                    AnimatedVisibility(
+                                        visible = isDetailsExpanded,
+                                        enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+                                        exit = shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(max = maxSheetBodyHeight)
+                                                .verticalScroll(rememberScrollState()),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
                                         // Screen 1 Stacked Location + Issue Input Card
                                         Surface(
                                             color = WepeSoftCard.copy(alpha = 0.7f),
@@ -899,49 +1034,6 @@ fun ClientHomeScreen(
                                             }
                                         }
 
-                                        // Compact horizontal service chips — keeps the request card short
-                                        LazyRow(
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            contentPadding = PaddingValues(horizontal = 2.dp),
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            items(HirafiCategories.all, key = { it.id }) { cat ->
-                                                val selected = cat.id == draft.selectedCategoryId
-                                                Surface(
-                                                    shape = RoundedCornerShape(12.dp),
-                                                    color = if (selected) WepeEmeraldSoft else WepeSoftCard,
-                                                    border = BorderStroke(
-                                                        width = if (selected) 2.dp else 1.dp,
-                                                        color = if (selected) WepeEmerald else WepeHairline
-                                                    ),
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(12.dp))
-                                                        .clickable { viewModel.selectCategory(cat.id) }
-                                                        .testTag("category_${cat.id}")
-                                                ) {
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(7.dp),
-                                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp)
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = cat.icon,
-                                                            contentDescription = cat.localizedName(s),
-                                                            tint = if (selected) WepeEmerald else cat.accentColor,
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                        Text(
-                                                            text = cat.localizedName(s),
-                                                            color = if (selected) WepeEmeraldDark else Color(0xFF475467),
-                                                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
-                                                            fontSize = 12.sp,
-                                                            maxLines = 1
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-
                                         if (isDetailsExpanded) {
                                             SmartTriageCarousel(
                                                 selectedCategoryId = draft.selectedCategoryId,
@@ -1019,19 +1111,8 @@ fun ClientHomeScreen(
                                             }
                                         }
 
-                                        PriceProposalBar(
-                                            priceDh = draft.proposedPrice,
-                                            recommendedMin = selectedCategory.minRecommendedDh,
-                                            recommendedMax = selectedCategory.maxRecommendedDh,
-                                            onAdjust = { viewModel.adjustDraftPrice(it) },
-                                            onSetExact = { viewModel.setDraftPrice(it) }
-                                        )
-                                    }
-
-                                    // Screen 2 Sticky Payment + Primary Pill CTA + Circular Nearby Browse Button
-                                    HorizontalDivider(color = WepeHairline)
-
-                                    Row(
+                                        // Payment method
+                                        Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1084,84 +1165,6 @@ fun ClientHomeScreen(
                                         }
                                     }
 
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Surface(
-                                            onClick = { viewModel.submitServiceRequest() },
-                                            enabled = !isSubmittingRequest,
-                                            shape = RoundedCornerShape(16.dp),
-                                            color = Color.Transparent,
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(56.dp)
-                                                .clip(RoundedCornerShape(16.dp))
-                                                .background(
-                                                    Brush.linearGradient(
-                                                        listOf(WepeEmerald, Color(0xFF00A859), Color(0xFF10B981))
-                                                    )
-                                                )
-                                                .testTag("find_craftsman_button")
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.fillMaxSize(),
-                                                horizontalArrangement = Arrangement.Center,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                if (isSubmittingRequest) {
-                                                    CircularProgressIndicator(
-                                                        modifier = Modifier.size(20.dp),
-                                                        color = Color.White,
-                                                        strokeWidth = 2.5.dp
-                                                    )
-                                                    Spacer(Modifier.width(8.dp))
-                                                    Text(
-                                                        text = s.loading,
-                                                        color = Color.White,
-                                                        fontSize = 16.sp,
-                                                        fontWeight = FontWeight.ExtraBold
-                                                    )
-                                                } else {
-                                                    Text(
-                                                        text = "${s.clientPublishRequest} • ${draft.proposedPrice} ${s.currencyDh}",
-                                                        color = Color.White,
-                                                        fontSize = 15.sp,
-                                                        fontWeight = FontWeight.ExtraBold,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Spacer(Modifier.width(10.dp))
-                                                    Icon(
-                                                        Icons.Rounded.Search,
-                                                        contentDescription = null,
-                                                        tint = Color.White,
-                                                        modifier = Modifier.size(20.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        val radiusText = if (searchRadiusKm >= 20) s.all else "$searchRadiusKm ${s.unitKm}"
-                                        Surface(
-                                            shape = RoundedCornerShape(16.dp),
-                                            color = WepeSoftCard,
-                                            border = BorderStroke(1.dp, WepeHairline),
-                                            modifier = Modifier
-                                                .size(56.dp)
-                                                .clip(RoundedCornerShape(16.dp))
-                                                .clickable { showCraftsmenSheet = true }
-                                                .testTag("browse_nearby_craftsmen_button")
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.PersonSearch,
-                                                    contentDescription = "تصفح ${filteredCraftsmen.size} حرفي ($radiusText)",
-                                                    tint = Color(0xFF475467),
-                                                    modifier = Modifier.size(24.dp)
-                                                )
-                                            }
                                         }
                                     }
                                 }
