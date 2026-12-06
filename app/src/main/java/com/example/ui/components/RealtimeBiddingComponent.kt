@@ -6,6 +6,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -41,6 +44,11 @@ import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Handyman
+import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.AlertDialog
@@ -74,13 +82,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.BiddingSessionSummary
 import com.example.data.model.CraftsmanBidDraft
@@ -221,9 +233,9 @@ fun RealtimeBiddingComponent(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = when (s.language) {
-                            AppLanguage.ARABIC -> "رادار المزايدة المباشر"
-                            AppLanguage.FRENCH -> "Radar des offres en direct"
-                            AppLanguage.ENGLISH -> "Live Bidding Radar"
+                            AppLanguage.ARABIC -> "عروض الحرفيين المتاحة"
+                            AppLanguage.FRENCH -> "Offres des artisans disponibles"
+                            AppLanguage.ENGLISH -> "Available craftsman offers"
                         },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
@@ -417,7 +429,8 @@ fun RealtimeBiddingComponent(
                         onDeclineOffer = viewModel::declineOffer,
                         onCounterOffer = viewModel::counterOffer,
                         onAdjustClientPrice = viewModel::adjustClientProposedPrice,
-                        onSetClientPrice = viewModel::setClientProposedPrice
+                        onSetClientPrice = viewModel::setClientProposedPrice,
+                        onCancel = onDismiss
                     )
                 }
             }
@@ -818,76 +831,71 @@ private fun ClientRealtimeOffersView(
     onDeclineOffer: (String) -> Unit,
     onCounterOffer: (ServiceOffer, Int) -> Unit,
     onAdjustClientPrice: (Int) -> Unit,
-    onSetClientPrice: (Int) -> Unit
+    onSetClientPrice: (Int) -> Unit,
+    onCancel: (() -> Unit)? = null
 ) {
     val s = hirafiStrings()
     var showCustomClientPriceDialog by remember { mutableStateOf(false) }
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        LiveOffersMapHero(
+            connectedCount = offers.size,
+            addressLabel = request.addressLabel
+        )
+
+        ClientRequestSummaryCard(request = request, nowMillis = nowMillis)
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = when (s.language) {
-                        AppLanguage.ARABIC -> "${offers.size} عروض متاحة الآن"
-                        AppLanguage.FRENCH -> "${offers.size} offres disponibles"
-                        AppLanguage.ENGLISH -> "${offers.size} offers available now"
+                        AppLanguage.ARABIC -> "العروض الواردة"
+                        AppLanguage.FRENCH -> "Offres reçues"
+                        AppLanguage.ENGLISH -> "Incoming offers"
                     },
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 15.sp,
-                    color = ObsidianBlack,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    fontSize = 16.sp,
+                    color = ObsidianBlack
                 )
-                Text(
-                    text = when (s.language) {
-                        AppLanguage.ARABIC -> "اختر العرض المناسب أو أرسل عرضاً مضاداً"
-                        AppLanguage.FRENCH -> "Choisissez ou contre-proposez"
-                        AppLanguage.ENGLISH -> "Pick one or send a counter-offer"
-                    },
-                    fontSize = 10.sp,
-                    color = Color(0xFF667085),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Surface(
-                color = WepeEmeraldSoft,
-                shape = RoundedCornerShape(99.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(WepeEmerald)
-                    )
-                    Spacer(Modifier.width(5.dp))
+                Spacer(Modifier.width(6.dp))
+                Surface(color = WepeEmerald, shape = RoundedCornerShape(99.dp)) {
                     Text(
-                        text = when (s.language) {
-                            AppLanguage.ARABIC -> "بث مباشر"
-                            AppLanguage.FRENCH -> "En direct"
-                            AppLanguage.ENGLISH -> "Live"
-                        },
-                        color = WepeEmeraldDark,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
+                        text = "${offers.size}",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp)
                     )
                 }
             }
-        }
-
-        if (summary.activeOfferCount > 0) {
-            BiddingSessionSummaryStrip(summary = summary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = null,
+                    tint = WepeEmeraldDark,
+                    modifier = Modifier.size(13.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = when (s.language) {
+                        AppLanguage.ARABIC -> "بحث مستمر"
+                        AppLanguage.FRENCH -> "Recherche continue"
+                        AppLanguage.ENGLISH -> "Live search"
+                    },
+                    color = Color(0xFF667085),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
 
         if (offers.size > 1) {
@@ -899,21 +907,34 @@ private fun ClientRealtimeOffersView(
                     val selected = sortOption == opt
                     Surface(
                         shape = RoundedCornerShape(99.dp),
-                        color = if (selected) Color(0xFF0F172A) else Color.White,
+                        color = if (selected) Color(0xFF006E2E) else Color.White,
                         border = if (selected) null else BorderStroke(1.dp, WepeHairline),
                         modifier = Modifier
                             .clip(RoundedCornerShape(99.dp))
                             .clickable { onSelectSort(opt) }
                             .testTag("bidding_sort_${opt.name.lowercase()}")
                     ) {
-                        Text(
-                            text = opt.localizedLabel(s),
-                            color = if (selected) Color.White else ObsidianBlack,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                            }
+                            Text(
+                                text = opt.localizedLabel(s),
+                                color = if (selected) Color.White else ObsidianBlack,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }
@@ -987,103 +1008,15 @@ private fun ClientRealtimeOffersView(
             }
         }
 
-        HorizontalDivider(color = WepeHairline)
-
-        FairPriceIndicatorPill(priceProposal = priceProposal)
-
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                text = when (s.language) {
-                    AppLanguage.ARABIC -> "تزيد عروضاً أسرع؟ زد في السعر"
-                    AppLanguage.FRENCH -> "Plus d'offres ? Augmentez le prix"
-                    AppLanguage.ENGLISH -> "Want faster offers? Raise the price"
-                },
-                fontSize = 11.sp,
-                color = Color(0xFF667085)
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    color = Color.White,
-                    shape = RoundedCornerShape(99.dp),
-                    border = BorderStroke(1.4.dp, WepeEmerald),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(99.dp))
-                        .clickable { showCustomClientPriceDialog = true }
-                        .testTag("bidding_client_price_pill")
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                    ) {
-                        Text(
-                            text = "${request.proposedPrice} ${s.currencyDh}",
-                            color = ObsidianBlack,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 12.sp
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Icon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = s.clientYourProposedPrice,
-                            tint = WepeEmerald,
-                            modifier = Modifier.size(13.dp)
-                        )
-                    }
-                }
-                Surface(
-                    color = WepeSoftCard,
-                    shape = RoundedCornerShape(99.dp),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(99.dp))
-                        .clickable { onAdjustClientPrice(-10) }
-                        .testTag("bidding_client_minus_10")
-                ) {
-                    Text(
-                        text = "-10 ${s.currencyDh}",
-                        color = ObsidianBlack,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                    )
-                }
-                Surface(
-                    color = WepeEmeraldSoft,
-                    shape = RoundedCornerShape(99.dp),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(99.dp))
-                        .clickable { onAdjustClientPrice(10) }
-                        .testTag("bidding_client_plus_10")
-                ) {
-                    Text(
-                        text = "+10 ${s.currencyDh}",
-                        color = WepeEmeraldDark,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                    )
-                }
-                Surface(
-                    color = WepeEmerald,
-                    shape = RoundedCornerShape(99.dp),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(99.dp))
-                        .clickable { onAdjustClientPrice(20) }
-                        .testTag("bidding_client_plus_20")
-                ) {
-                    Text(
-                        text = "+20 ${s.currencyDh}",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                    )
-                }
-            }
-        }
+        ClientOfferFooterBar(
+            currentPrice = request.proposedPrice,
+            onEditPrice = { showCustomClientPriceDialog = true },
+            onRaisePrice = {
+                val bump = (request.proposedPrice * 0.10f).roundToInt().coerceAtLeast(10)
+                onSetClientPrice(request.proposedPrice + bump)
+            },
+            onCancel = onCancel
+        )
     }
 
     if (showCustomClientPriceDialog) {
@@ -1096,6 +1029,386 @@ private fun ClientRealtimeOffersView(
                 showCustomClientPriceDialog = false
             }
         )
+    }
+}
+
+@Composable
+private fun LiveOffersMapHero(
+    connectedCount: Int,
+    addressLabel: String
+) {
+    val s = hirafiStrings()
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(132.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFFF8FBF8), Color(0xFFE7F2E9))))
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            drawLine(
+                color = Color(0xFFD7E3D9),
+                start = Offset(0f, h * 0.74f),
+                end = Offset(w, h * 0.26f),
+                strokeWidth = h * 0.13f,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = Color(0xFFE3EDE5),
+                start = Offset(0f, h * 0.16f),
+                end = Offset(w, h * 0.96f),
+                strokeWidth = h * 0.07f,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = Color(0xFFE7F0E9),
+                start = Offset(w * 0.62f, 0f),
+                end = Offset(w * 0.22f, h),
+                strokeWidth = h * 0.05f,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = Color(0xFFE7F0E9),
+                start = Offset(w * 0.88f, 0f),
+                end = Offset(w * 0.98f, h),
+                strokeWidth = h * 0.04f,
+                cap = StrokeCap.Round
+            )
+            drawCircle(color = Color(0xFFDCF0DE), radius = h * 0.46f, center = Offset(w * 0.12f, h * 0.08f))
+            drawCircle(color = Color(0xFFD8EFDC), radius = h * 0.30f, center = Offset(w * 0.95f, h * 0.94f))
+            drawCircle(color = WepeEmerald.copy(alpha = 0.10f), radius = h * 0.62f, center = Offset(w / 2f, h / 2f))
+            drawCircle(color = WepeEmerald.copy(alpha = 0.13f), radius = h * 0.36f, center = Offset(w / 2f, h / 2f))
+        }
+
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF006E2E))
+                .border(3.dp, Color.White, CircleShape)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Navigation,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+
+        Surface(
+            color = Color.White.copy(alpha = 0.96f),
+            shape = RoundedCornerShape(99.dp),
+            shadowElevation = 2.dp,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(8.dp)
+                .widthIn(max = 168.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Place,
+                    contentDescription = null,
+                    tint = WepeEmerald,
+                    modifier = Modifier.size(12.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = addressLabel,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ObsidianBlack,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Surface(
+            color = Color.White.copy(alpha = 0.96f),
+            shape = RoundedCornerShape(99.dp),
+            shadowElevation = 2.dp,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+            ) {
+                repeat(3) { index ->
+                    if (index > 0) Spacer(Modifier.width(2.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(WepeEmerald)
+                    )
+                }
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = when (s.language) {
+                        AppLanguage.ARABIC -> "$connectedCount متاحين متصلين"
+                        AppLanguage.FRENCH -> "$connectedCount pros en ligne"
+                        AppLanguage.ENGLISH -> "$connectedCount pros online"
+                    },
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ObsidianBlack,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClientRequestSummaryCard(
+    request: ServiceRequest,
+    nowMillis: Long = System.currentTimeMillis()
+) {
+    val s = hirafiStrings()
+    val agoMinutes = ((nowMillis - request.createdAtMillis) / 60_000L).coerceAtLeast(0L)
+    val agoLabel = when {
+        agoMinutes < 1L -> when (s.language) {
+            AppLanguage.ARABIC -> "الآن"
+            AppLanguage.FRENCH -> "À l'instant"
+            AppLanguage.ENGLISH -> "Just now"
+        }
+        agoMinutes < 60L -> when (s.language) {
+            AppLanguage.ARABIC -> "منذ $agoMinutes دقيقة"
+            AppLanguage.FRENCH -> "Il y a $agoMinutes min"
+            AppLanguage.ENGLISH -> "$agoMinutes min ago"
+        }
+        else -> when (s.language) {
+            AppLanguage.ARABIC -> "منذ ${agoMinutes / 60L} ساعة"
+            AppLanguage.FRENCH -> "Il y a ${agoMinutes / 60L} h"
+            AppLanguage.ENGLISH -> "${agoMinutes / 60L} h ago"
+        }
+    }
+
+    Surface(
+        color = Color.White,
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, WepeHairline),
+        shadowElevation = 4.dp
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Surface(color = WepeEmeraldSoft, shape = RoundedCornerShape(12.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.Handyman,
+                        contentDescription = null,
+                        tint = WepeEmeraldDark,
+                        modifier = Modifier
+                            .padding(8.dp)
+                            .size(18.dp)
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = request.title,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = ObsidianBlack,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "${request.categoryName} • ${request.description}",
+                        fontSize = 10.sp,
+                        color = Color(0xFF667085),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.Payments,
+                        contentDescription = null,
+                        tint = WepeEmeraldDark,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "${request.proposedPrice} ${s.currencyDh}",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = WepeEmeraldDark
+                    )
+                }
+                Surface(color = WepeSoftCard, shape = RoundedCornerShape(99.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Schedule,
+                            contentDescription = null,
+                            tint = Color(0xFF667085),
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = agoLabel,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF667085)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClientOfferFooterBar(
+    currentPrice: Int,
+    onEditPrice: () -> Unit,
+    onRaisePrice: () -> Unit,
+    onCancel: (() -> Unit)?
+) {
+    val s = hirafiStrings()
+    val bump = (currentPrice * 0.10f).roundToInt().coerceAtLeast(10)
+
+    Surface(
+        color = Color.White,
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, WepeHairline),
+        shadowElevation = 6.dp
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = when (s.language) {
+                        AppLanguage.ARABIC -> "عرضك الحالي"
+                        AppLanguage.FRENCH -> "Votre offre"
+                        AppLanguage.ENGLISH -> "Your offer"
+                    },
+                    fontSize = 10.sp,
+                    color = Color(0xFF667085),
+                    fontWeight = FontWeight.SemiBold
+                )
+                Surface(
+                    color = WepeSoftCard,
+                    shape = RoundedCornerShape(99.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .clickable { onEditPrice() }
+                        .testTag("bidding_client_price_pill")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = "$currentPrice ${s.currencyDh}",
+                            color = ObsidianBlack,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.sp
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = s.clientYourProposedPrice,
+                            tint = WepeEmerald,
+                            modifier = Modifier.size(12.dp)
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (onCancel != null) {
+                    Surface(
+                        color = Color.White,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.4.dp, UrgentCoral),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .height(50.dp)
+                            .clickable { onCancel() }
+                            .testTag("cancel_offer_footer_button")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = null,
+                                tint = UrgentCoral,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = when (s.language) {
+                                    AppLanguage.ARABIC -> "إلغاء العرض"
+                                    AppLanguage.FRENCH -> "Annuler"
+                                    AppLanguage.ENGLISH -> "Cancel"
+                                },
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = UrgentCoral,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = onRaisePrice,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = WepeEmerald, contentColor = Color.White),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                        .testTag("bidding_client_raise_price")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = when (s.language) {
+                            AppLanguage.ARABIC -> "زيادة العرض (+$bump ${s.currencyDh})"
+                            AppLanguage.FRENCH -> "Augmenter (+$bump ${s.currencyDh})"
+                            AppLanguage.ENGLISH -> "Raise (+$bump ${s.currencyDh})"
+                        },
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
     }
 }
 

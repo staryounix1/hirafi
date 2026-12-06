@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.TwoWheeler
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.AlertDialog
@@ -321,6 +323,7 @@ fun PriceProposalBar(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun IncomingOfferCard(
     offer: ServiceOffer,
@@ -337,11 +340,6 @@ fun IncomingOfferCard(
     var counterPrice by remember(offer.offeredPrice) {
         mutableIntStateOf(((offer.offeredPrice + clientProposedPrice) / 2).coerceAtLeast(50))
     }
-
-    val totalWindow = (offer.expiresAtMillis - offer.createdAtMillis).coerceAtLeast(1L)
-    val remaining = (offer.expiresAtMillis - nowMillis).coerceAtLeast(0L)
-    val remainingSeconds = (remaining / 1000L).coerceAtLeast(0L)
-    val progress = (remaining.toFloat() / totalWindow.toFloat()).coerceIn(0f, 1f)
 
     val priceDiff = offer.offeredPrice - clientProposedPrice
     val diffBadgeText = when {
@@ -361,60 +359,68 @@ fun IncomingOfferCard(
     val diffBadgeFg = if (priceDiff <= 0) WepeEmeraldDark else Color(0xFFB36700)
 
     Card(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
         modifier = modifier
             .fillMaxWidth()
             .border(
                 width = if (highlightBadge != null) 1.8.dp else 1.dp,
                 color = if (highlightBadge != null) WepeEmerald else WepeHairline,
-                shape = RoundedCornerShape(22.dp)
+                shape = RoundedCornerShape(24.dp)
             )
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                LinearProgressIndicator(
-                    progress = { progress },
-                    color = WepeEmerald,
-                    trackColor = WepeSoftCard,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                )
-                if (highlightBadge != null) {
-                    Surface(
-                        color = WepeEmeraldSoft,
-                        shape = RoundedCornerShape(8.dp)
+                Surface(
+                    color = WepeEmeraldSoft,
+                    shape = RoundedCornerShape(99.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                     ) {
+                        Icon(
+                            imageVector = if (highlightBadge != null) Icons.Rounded.Bolt else Icons.Rounded.Shield,
+                            contentDescription = null,
+                            tint = WepeEmeraldDark,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
                         Text(
-                            text = highlightBadge,
+                            text = highlightBadge ?: when (s.language) {
+                                AppLanguage.ARABIC -> "الأسعار مقترحة"
+                                AppLanguage.FRENCH -> "Prix proposés"
+                                AppLanguage.ENGLISH -> "Suggested prices"
+                            },
                             color = WepeEmeraldDark,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            maxLines = 1
                         )
                     }
                 }
-                Surface(
-                    color = if (remainingSeconds <= 10L) UrgentCoral.copy(alpha = 0.14f) else WepeSoftCard,
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    val secUnit = when (s.language) {
-                        AppLanguage.ARABIC -> "ث"
-                        else -> "s"
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.Star,
+                        contentDescription = null,
+                        tint = StarAmber,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
                     Text(
-                        text = "$remainingSeconds $secUnit",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (remainingSeconds <= 10L) UrgentCoral else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        text = if (s.language == AppLanguage.ARABIC) {
+                            "${offer.craftsmanRating} (${offer.completedJobs} تقييم)"
+                        } else {
+                            "${offer.craftsmanRating} (${offer.completedJobs})"
+                        },
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF667085)
                     )
                 }
             }
@@ -460,53 +466,108 @@ fun IncomingOfferCard(
                         }
                     }
                     Spacer(Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = offer.craftsmanName,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = ObsidianBlack
-                        )
+                    Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.Star,
-                                contentDescription = null,
-                                tint = StarAmber,
-                                modifier = Modifier.size(14.dp)
-                            )
                             Text(
-                                text = " ${offer.craftsmanRating} (${offer.completedJobs}) • ${offer.etaMinutes} ${s.unitMin} • ${offer.distanceKm} ${s.unitKm}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = offer.craftsmanName,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ObsidianBlack,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
+                            Spacer(Modifier.width(5.dp))
+                            Surface(color = WepeEmeraldSoft, shape = RoundedCornerShape(6.dp)) {
+                                Text(
+                                    text = when (s.language) {
+                                        AppLanguage.ARABIC -> "معتمد"
+                                        AppLanguage.FRENCH -> "Pro"
+                                        AppLanguage.ENGLISH -> "Pro"
+                                    },
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = WepeEmeraldDark,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
                         }
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "${offer.specialty} • ${offer.completedJobs}+ " + when (s.language) {
+                                AppLanguage.ARABIC -> "خدمة مكتملة"
+                                AppLanguage.FRENCH -> "services"
+                                AppLanguage.ENGLISH -> "jobs done"
+                            },
+                            fontSize = 10.sp,
+                            color = Color(0xFF667085),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
 
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
+                        text = when (s.language) {
+                            AppLanguage.ARABIC -> "العرض المقترح"
+                            AppLanguage.FRENCH -> "Offre"
+                            AppLanguage.ENGLISH -> "Offer"
+                        },
+                        fontSize = 9.sp,
+                        color = Color(0xFF98A2B3)
+                    )
+                    Text(
                         text = "${offer.offeredPrice} ${s.currencyDh}",
-                        fontSize = 21.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = ObsidianBlack
+                        color = WepeEmeraldDark
                     )
                     Surface(
                         color = diffBadgeBg,
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(6.dp)
                     ) {
                         Text(
                             text = diffBadgeText,
-                            fontSize = 10.sp,
+                            fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             color = diffBadgeFg,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
                 }
             }
 
+            Spacer(Modifier.height(10.dp))
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                OfferMetaChip(
+                    icon = Icons.Rounded.Schedule,
+                    text = when (s.language) {
+                        AppLanguage.ARABIC -> "يصل خلال ${offer.etaMinutes} ${s.unitMin}"
+                        AppLanguage.FRENCH -> "Dans ${offer.etaMinutes} ${s.unitMin}"
+                        AppLanguage.ENGLISH -> "In ${offer.etaMinutes} ${s.unitMin}"
+                    },
+                    accent = true
+                )
+                OfferMetaChip(
+                    icon = Icons.Rounded.GpsFixed,
+                    text = "${offer.distanceKm} ${s.unitKm}"
+                )
+                if (offer.specialty.isNotBlank()) {
+                    OfferMetaChip(
+                        icon = Icons.Rounded.TwoWheeler,
+                        text = offer.specialty
+                    )
+                }
+            }
+
             if (offer.note.isNotBlank()) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Surface(
                     color = WepeSoftCard,
                     shape = RoundedCornerShape(10.dp),
@@ -617,49 +678,106 @@ fun IncomingOfferCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedButton(
+                OfferIconButton(
+                    icon = Icons.Rounded.Close,
+                    contentDescription = declineLabel,
+                    tint = UrgentCoral,
+                    background = UrgentCoral.copy(alpha = 0.10f),
                     onClick = onDecline,
-                    border = BorderStroke(1.dp, UrgentCoral.copy(alpha = 0.45f)),
-                    shape = RoundedCornerShape(99.dp),
-                    modifier = Modifier
-                        .weight(0.75f)
-                        .height(48.dp)
-                ) {
-                    Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(16.dp), tint = UrgentCoral)
-                    Spacer(Modifier.width(4.dp))
-                    Text(declineLabel, color = UrgentCoral, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                }
+                    modifier = Modifier.testTag("decline_offer_${offer.id}")
+                )
 
-                OutlinedButton(
-                    onClick = { showCounterInput = !showCounterInput },
-                    border = BorderStroke(1.dp, WepeHairline),
-                    shape = RoundedCornerShape(99.dp),
-                    modifier = Modifier
-                        .weight(0.95f)
-                        .height(48.dp)
-                ) {
-                    Icon(Icons.Rounded.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp), tint = ObsidianBlack)
-                    Spacer(Modifier.width(4.dp))
-                    Text(counterLabel, color = ObsidianBlack, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                }
+                OfferIconButton(
+                    icon = Icons.AutoMirrored.Rounded.Chat,
+                    contentDescription = counterLabel,
+                    tint = ObsidianBlack,
+                    background = WepeSoftCard,
+                    onClick = { showCounterInput = !showCounterInput }
+                )
 
                 Button(
                     onClick = onAccept,
-                    shape = RoundedCornerShape(99.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = WepeEmerald, contentColor = Color.White),
                     modifier = Modifier
-                        .weight(1.3f)
-                        .height(48.dp)
+                        .weight(1f)
+                        .height(52.dp)
                         .testTag("accept_offer_${offer.id}")
                 ) {
                     Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(acceptLabel, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "$acceptLabel (${offer.offeredPrice} ${s.currencyDh})",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun OfferMetaChip(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    text: String,
+    accent: Boolean = false
+) {
+    Surface(
+        color = if (accent) WepeEmeraldSoft else WepeSoftCard,
+        shape = RoundedCornerShape(99.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (accent) WepeEmeraldDark else Color(0xFF667085),
+                modifier = Modifier.size(12.dp)
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = text,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (accent) WepeEmeraldDark else ObsidianBlack,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun OfferIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    tint: Color,
+    background: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(52.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(background)
+            .clickable(onClick = onClick)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(20.dp)
+        )
     }
 }
 
