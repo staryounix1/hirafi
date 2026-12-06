@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hirafi · خريطة الطلب</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --emerald:#0F9D58; --emerald-dark:#0B7A44; --ink:#101828; --muted:#667085;
+    --hairline:#EAECF0; --surface:#F7F8FA; --road:#E7EAED; --road2:#F1F3F5;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    font-family:'Tajawal',system-ui,-apple-system,sans-serif;
+    background:#000; display:flex; align-items:center; justify-content:center;
+  }
+  .phone{
+    position:relative; width:390px; height:844px; overflow:hidden;
+    background:var(--surface); border-radius:28px;
+  }
+  .map{position:absolute; inset:0; background:#EDEFF2; overflow:hidden}
+  .map .block{position:absolute; background:#E2E6EA; border-radius:10px}
+  .map .park{position:absolute; background:#DDEBDD; border-radius:14px}
+  .map svg{position:absolute; inset:0; width:100%; height:100%}
+  .hud{
+    position:absolute; top:0; left:0; right:0; padding:14px 14px 0;
+    display:flex; flex-direction:column; gap:10px; z-index:5;
+  }
+  .row{display:flex; align-items:center; gap:8px}
+  .loc-card{
+    flex:1; background:#fff; border:1px solid var(--hairline); border-radius:16px;
+    box-shadow:0 6px 16px rgba(16,24,40,.10); padding:9px 12px;
+    display:flex; align-items:center; gap:10px;
+  }
+  .pulse{position:relative; width:10px; height:10px; flex:none}
+  .pulse i{position:absolute; inset:0; border-radius:50%; background:var(--emerald)}
+  .pulse::after{
+    content:""; position:absolute; inset:-5px; border-radius:50%;
+    background:rgba(15,157,88,.28); animation:ping 1.8s linear infinite;
+  }
+  @keyframes ping{0%{transform:scale(.5);opacity:.9}100%{transform:scale(1.4);opacity:0}}
+  .loc-card .cap{font-size:10px; color:#98A2B3; line-height:1.3}
+  .loc-card .val{font-size:15px; font-weight:800; color:var(--ink); line-height:1.3}
+  .change{
+    font-size:11px; font-weight:700; color:var(--emerald-dark);
+    background:#EAF7F0; border-radius:99px; padding:4px 9px;
+  }
+  .chip{
+    display:inline-flex; align-items:center; gap:6px;
+    background:rgba(255,255,255,.96); border:1px solid var(--hairline);
+    border-radius:99px; padding:6px 11px; font-size:12px; font-weight:600;
+    color:#475467; box-shadow:0 4px 12px rgba(16,24,40,.08);
+  }
+  .gps{
+    margin-inline-start:auto; width:44px; height:44px; border-radius:50%;
+    background:#fff; border:1px solid var(--hairline); display:grid; place-items:center;
+    box-shadow:0 6px 16px rgba(16,24,40,.12);
+  }
+  .layers{
+    position:absolute; inset-inline-end:12px; top:47%; width:44px; height:44px;
+    border-radius:50%; background:#fff; border:1px solid var(--hairline);
+    display:grid; place-items:center; box-shadow:0 4px 12px rgba(16,24,40,.12); z-index:6;
+  }
+  .scrim{
+    position:absolute; left:0; right:0; bottom:0; height:28%;
+    background:linear-gradient(to top, rgba(247,248,250,.96), rgba(247,248,250,0));
+    z-index:4; pointer-events:none;
+  }
+  .pin{
+    position:absolute; left:50%; top:42%; transform:translate(-50%,-50%);
+    width:72px; height:72px; display:grid; place-items:center; z-index:3;
+  }
+  .pin .ring{
+    position:absolute; width:72px; height:72px; border-radius:50%;
+    background:var(--emerald); animation:pin 1.8s linear infinite;
+  }
+  .pin .ring.b{animation-delay:.9s}
+  @keyframes pin{
+    0%{transform:scale(.45); opacity:.32}
+    100%{transform:scale(1); opacity:0}
+  }
+  .pin .core{
+    position:relative; width:46px; height:46px; border-radius:50%;
+    background:var(--emerald); border:3px solid #fff;
+    display:grid; place-items:center; box-shadow:0 8px 18px rgba(11,122,68,.35);
+  }
+  .sheet{
+    position:absolute; left:0; right:0; bottom:0; z-index:7;
+    background:#fff; border-radius:22px 22px 0 0; padding:16px 16px 10px;
+    box-shadow:0 -8px 24px rgba(16,24,40,.10);
+  }
+  .sheet h3{margin:0 0 2px; font-size:17px; color:var(--ink)}
+  .sheet p{margin:0 0 12px; font-size:12px; color:var(--muted)}
+  .cats{display:flex; gap:8px; margin-bottom:14px}
+  .cat{
+    flex:1; border:1px solid var(--hairline); border-radius:14px; padding:10px 6px;
+    display:flex; flex-direction:column; align-items:center; gap:6px; font-size:11px;
+    font-weight:700; color:#344054;
+  }
+  .cat.on{border-color:var(--emerald); background:#F2FBF6; color:var(--emerald-dark)}
+  .cta{
+    height:50px; border-radius:14px; background:var(--emerald); color:#fff;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    font-size:15px; font-weight:800;
+  }
+  @media (max-width:420px){ .phone{width:100vw; height:100vh; border-radius:0} }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="map">
+    <svg viewBox="0 0 390 844" preserveAspectRatio="none">
+      <g stroke="#E3E7EB" stroke-width="14" fill="none">
+        <path d="M-20 190 C 90 170, 170 240, 410 210"/>
+        <path d="M-20 420 C 120 400, 250 470, 410 430"/>
+        <path d="M-20 660 C 140 640, 260 700, 410 670"/>
+        <path d="M70 -20 C 60 200, 120 400, 90 864"/>
+        <path d="M250 -20 C 240 220, 300 460, 270 864"/>
+      </g>
+      <g stroke="#F4F6F8" stroke-width="6" fill="none">
+        <path d="M-20 300 C 120 285, 240 340, 410 305"/>
+        <path d="M-20 545 C 130 525, 260 580, 410 550"/>
+        <path d="M165 -20 C 155 240, 200 520, 175 864"/>
+        <path d="M330 -20 C 320 260, 355 520, 340 864"/>
+      </g>
+    </svg>
+    <div class="block" style="left:18px;top:60px;width:120px;height:90px"></div>
+    <div class="block" style="left:210px;top:70px;width:150px;height:80px"></div>
+    <div class="park" style="left:24px;top:355px;width:110px;height:120px"></div>
+    <div class="block" style="left:225px;top:350px;width:140px;height:110px"></div>
+    <div class="block" style="left:30px;top:600px;width:130px;height:90px"></div>
+  </div>
+
+  <div class="pin">
+    <span class="ring"></span><span class="ring b"></span>
+    <span class="core">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+    </span>
+  </div>
+
+  <div class="hud">
+    <div class="row">
+      <div class="loc-card">
+        <span class="pulse"><i></i></span>
+        <div>
+          <div class="cap">موقع الخدمة الحالي</div>
+          <div class="val">حي المعاريف، الدار البيضاء</div>
+        </div>
+        <span class="change">تغيير</span>
+      </div>
+    </div>
+    <div class="row">
+      <span class="chip"><span class="pulse" style="width:8px;height:8px"><i></i></span> مباشر · 12 حرفي متاحين</span>
+      <span class="gps">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#0F9D58" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg>
+      </span>
+    </div>
+  </div>
+
+  <div class="layers">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#101828" stroke-width="2" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="m3 13 9 5 9-5"/></svg>
+  </div>
+
+  <div class="scrim"></div>
+
+  <div class="sheet">
+    <h3>طلب خدمة</h3>
+    <p>حدّد موقعك ثم اختر المهنة</p>
+    <div class="cats">
+      <div class="cat on">🔧<span>سباكة</span></div>
+      <div class="cat">⚡<span>كهرباء</span></div>
+      <div class="cat">🎨<span>دهان</span></div>
+      <div class="cat">🪚<span>نجارة</span></div>
+    </div>
+    <div class="cta">ابحث عن حرفي · 120 درهم</div>
+  </div>
+</div>
+</body>
+</html>

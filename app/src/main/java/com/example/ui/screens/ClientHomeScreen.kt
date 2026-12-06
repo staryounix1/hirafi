@@ -477,23 +477,17 @@ fun ClientHomeScreen(
                             LivePulseDot(color = WepeEmerald, dotSize = 8.dp)
                             Text(
                                 text = when (s.language) {
-                                    AppLanguage.ARABIC -> "${filteredCraftsmen.size} حرفي متاح الآن"
-                                    AppLanguage.FRENCH -> "${filteredCraftsmen.size} artisans disponibles"
-                                    AppLanguage.ENGLISH -> "${filteredCraftsmen.size} pros available now"
+                                    AppLanguage.ARABIC -> "مباشر · ${filteredCraftsmen.size} حرفي متاحين"
+                                    AppLanguage.FRENCH -> "En direct · ${filteredCraftsmen.size} artisans"
+                                    AppLanguage.ENGLISH -> "Live · ${filteredCraftsmen.size} pros"
                                 },
                                 color = Color(0xFF475467),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            Icon(
-                                Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                tint = WepeEmerald,
-                                modifier = Modifier.size(14.dp)
-                            )
                         }
                     }
-                    if (runtimeConfig.productionMode) {
+                    if (runtimeConfig.productionMode && filteredCraftsmen.isEmpty()) {
                         Surface(
                             color = WepeEmerald,
                             shape = RoundedCornerShape(99.dp),

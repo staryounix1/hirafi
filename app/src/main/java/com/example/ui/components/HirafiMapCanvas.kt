@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -26,13 +28,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.MyLocation
-import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,8 +55,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -207,11 +210,6 @@ fun HirafiRealMap(
 
     val showCenterDragPin = !isCraftsmanMode && activeRequest == null
 
-    var ignoreScrollUntilMs by remember {
-        mutableLongStateOf(System.currentTimeMillis() + 800L)
-    }
-    var lastReportedCenter by remember { mutableStateOf(centerLat to centerLng) }
-
     val currentShowCenterDragPin by rememberUpdatedState(showCenterDragPin)
     val currentOnMapCenterChanged by rememberUpdatedState(onMapCenterChanged)
     val currentOnCraftsmanPinClick by rememberUpdatedState(onCraftsmanPinClick)
@@ -229,8 +227,6 @@ fun HirafiRealMap(
     // Smoothly fly camera when requested (GPS button, city change, search result)
     LaunchedEffect(cameraTarget) {
         if (cameraTarget != null) {
-            ignoreScrollUntilMs = System.currentTimeMillis() + 950L
-            lastReportedCenter = cameraTarget.first to cameraTarget.second
             mapViewportState.flyTo(
                 cameraOptions = cameraOptions {
                     center(Point.fromLngLat(cameraTarget.second, cameraTarget.first))
@@ -265,7 +261,6 @@ fun HirafiRealMap(
             val midLng = (minLng + maxLng) / 2.0
             val span = maxOf((maxLat - minLat) * 1.65, (maxLng - minLng) * 1.65, 0.004)
             val targetZoom = (ln(360.0 / span) / ln(2.0)).coerceIn(11.0, 16.0)
-            ignoreScrollUntilMs = System.currentTimeMillis() + 950L
             scope.launch {
                 mapViewportState.flyTo(
                     cameraOptions = cameraOptions {
@@ -284,27 +279,6 @@ fun HirafiRealMap(
         if (hasAssigned && liveRoute.craftsmanLat != null && liveRoute.craftsmanLng != null) {
             fitActiveRouteCamera()
         }
-    }
-
-    // Debounced camera center tracking for location-picker mode
-    LaunchedEffect(mapViewportState) {
-        snapshotFlow { mapViewportState.cameraState?.center }
-            .collectLatest { camCenter ->
-                if (camCenter != null &&
-                    currentShowCenterDragPin &&
-                    System.currentTimeMillis() > ignoreScrollUntilMs
-                ) {
-                    delay(220L)
-                    val lat = camCenter.latitude()
-                    val lng = camCenter.longitude()
-                    val movedEnough = abs(lat - lastReportedCenter.first) > 0.00008 ||
-                        abs(lng - lastReportedCenter.second) > 0.00008
-                    if (movedEnough) {
-                        lastReportedCenter = lat to lng
-                        currentOnMapCenterChanged(lat, lng)
-                    }
-                }
-            }
     }
 
     val density = LocalDensity.current.density
@@ -332,10 +306,8 @@ fun HirafiRealMap(
             },
             onMapClickListener = { point ->
                 if (currentShowCenterDragPin) {
-                    ignoreScrollUntilMs = System.currentTimeMillis() + 650L
                     val lat = point.latitude()
                     val lng = point.longitude()
-                    lastReportedCenter = lat to lng
                     scope.launch {
                         mapViewportState.flyTo(
                             cameraOptions = cameraOptions { center(point) },
@@ -378,6 +350,22 @@ fun HirafiRealMap(
                         }
                     ) {
                         GpsDotMarker()
+                    }
+                }
+            }
+
+            // Service-location pin anchored to the chosen coordinates (drag never moves it)
+            if (currentShowCenterDragPin) {
+                key("service_location_pin") {
+                    ViewAnnotation(
+                        options = viewAnnotationOptions {
+                            geometry(Point.fromLngLat(centerLng, centerLat))
+                            annotationAnchor { anchor(ViewAnnotationAnchor.CENTER) }
+                            allowOverlap(true)
+                            visible(true)
+                        }
+                    ) {
+                        PickerPinMarker()
                     }
                 }
             }
@@ -519,137 +507,77 @@ fun HirafiRealMap(
             }
         }
 
-        // Clean Emerald Center Crosshair Pin when choosing service location
-        if (showCenterDragPin) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(y = (-26).dp)
-            ) {
-                Surface(
-                    color = Color.White,
-                    shape = RoundedCornerShape(99.dp),
-                    border = BorderStroke(1.dp, WepeEmerald.copy(alpha = 0.45f)),
-                    shadowElevation = 6.dp
-                ) {
-                    Text(
-                        text = "موقع الخدمة",
-                        color = WepeEmeraldDark,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        // Soft bottom scrim so the map melts into the request sheet
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .fillMaxHeight(0.28f)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                        )
                     )
-                }
-                Spacer(Modifier.height(4.dp))
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(38.dp)
-                        .shadow(8.dp, CircleShape)
-                        .clip(CircleShape)
-                        .background(WepeEmerald)
-                        .border(3.dp, Color.White, CircleShape)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.LocationOn,
-                        contentDescription = "موقع الخدمة",
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(width = 10.dp, height = 4.dp)
-                        .clip(CircleShape)
-                        .background(WepeEmerald.copy(alpha = 0.35f))
                 )
-            }
-        }
+        )
 
-        // Map Zoom (+ / -) and Mapbox Style Switcher Controls
+        // Compact map controls: one round style button, no zoom clutter
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.End,
             modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = 12.dp, bottom = 90.dp)
+                .align(Alignment.CenterEnd)
+                .padding(end = 12.dp, bottom = 12.dp)
         ) {
+        Box {
+            var styleMenuOpen by remember { mutableStateOf(false) }
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 6.dp
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    IconButton(
-                        onClick = {
-                            val currentZoom = mapViewportState.cameraState?.zoom ?: 14.8
-                            ignoreScrollUntilMs = System.currentTimeMillis() + 450L
-                            scope.launch {
-                                mapViewportState.flyTo(
-                                    cameraOptions = cameraOptions {
-                                        zoom((currentZoom + 1.0).coerceAtMost(20.0))
-                                    },
-                                    animationOptions = mapAnimationOptions { duration(250L) }
-                                )
-                            }
-                        },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("map_zoom_in_button")
-                    ) {
-                        Icon(Icons.Rounded.Add, contentDescription = "تكبير الخريطة")
-                    }
-                    HorizontalDivider(modifier = Modifier.width(32.dp))
-                    IconButton(
-                        onClick = {
-                            val currentZoom = mapViewportState.cameraState?.zoom ?: 14.8
-                            ignoreScrollUntilMs = System.currentTimeMillis() + 450L
-                            scope.launch {
-                                mapViewportState.flyTo(
-                                    cameraOptions = cameraOptions {
-                                        zoom((currentZoom - 1.0).coerceAtLeast(3.0))
-                                    },
-                                    animationOptions = mapAnimationOptions { duration(250L) }
-                                )
-                            }
-                        },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("map_zoom_out_button")
-                    ) {
-                        Icon(Icons.Rounded.Remove, contentDescription = "تصغير الخريطة")
-                    }
-                }
-            }
-
-            Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = CircleShape,
                 color = Color.White,
                 border = BorderStroke(1.dp, WepeHairline),
-                shadowElevation = 6.dp,
+                shadowElevation = 4.dp,
                 modifier = Modifier
-                    .clickable { selectedStyle = selectedStyle.next() }
+                    .size(44.dp)
+                    .clickable { styleMenuOpen = true }
                     .testTag("map_layer_toggle_button")
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
-                ) {
+                Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Rounded.Layers,
-                        contentDescription = s.mapStyleStandard,
-                        tint = WepeEmerald,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = selectedStyle.localizedLabel(s),
-                        color = ObsidianBlack,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
+                        contentDescription = selectedStyle.localizedLabel(s),
+                        tint = ObsidianBlack,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
+            DropdownMenu(
+                expanded = styleMenuOpen,
+                onDismissRequest = { styleMenuOpen = false }
+            ) {
+                HirafiMapStyle.entries.forEach { style ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = style.localizedLabel(s),
+                                fontSize = 13.sp,
+                                fontWeight = if (style == selectedStyle) {
+                                    FontWeight.Bold
+                                } else {
+                                    FontWeight.Normal
+                                },
+                                color = if (style == selectedStyle) WepeEmeraldDark else ObsidianBlack
+                            )
+                        },
+                        onClick = {
+                            selectedStyle = style
+                            styleMenuOpen = false
+                        }
+                    )
+                }
+            }
+        }
 
             if (hasAssigned && liveRoute.craftsmanLat != null) {
                 Surface(
@@ -680,6 +608,55 @@ fun HirafiRealMap(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PickerPinMarker() {
+    val transition = rememberInfiniteTransition(label = "pin_pulse")
+    val ring by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = 1800,
+                easing = LinearEasing
+            ),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "pin_ring"
+    )
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(72.dp)) {
+        listOf(0f, 0.5f).forEach { offset ->
+            val progress = ((ring + offset) % 1f)
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .graphicsLayer {
+                        scaleX = 0.45f + progress * 0.55f
+                        scaleY = 0.45f + progress * 0.55f
+                        alpha = 0.32f * (1f - progress)
+                    }
+                    .clip(CircleShape)
+                    .background(WepeEmerald)
+            )
+        }
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(46.dp)
+                .shadow(10.dp, CircleShape)
+                .clip(CircleShape)
+                .background(WepeEmerald)
+                .border(3.dp, Color.White, CircleShape)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.LocationOn,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(24.dp)
+            )
         }
     }
 }
